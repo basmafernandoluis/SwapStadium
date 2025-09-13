@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ExchangeService, ExchangeRequest } from '../../services/exchangeService';
@@ -21,37 +21,114 @@ const ExchangesScreen: React.FC = () => {
   const [selectingFor, setSelectingFor] = useState<ExchangeRequest | null>(null);
   const [requesterActiveTickets, setRequesterActiveTickets] = useState<Ticket[]>([]);
   const [selectedFromId, setSelectedFromId] = useState<string | null>(null);
+  const incomingRef = useRef<DecoratedExchange[]>([]);
+  const outgoingRef = useRef<DecoratedExchange[]>([]);
 
-  const decorate = async (reqs: ExchangeRequest[]): Promise<DecoratedExchange[]> => {
+  // Simple cache pour éviter des fetchs répétés et réduire la latence
+  const titleCacheRef = useRef<Record<string, string>>({});
+  const decorate = useCallback(async (reqs: ExchangeRequest[]): Promise<DecoratedExchange[]> => {
+    const cache = titleCacheRef.current;
     const map: Record<string,string> = {};
-  const needIds = Array.from(new Set(reqs.flatMap(r => [r.fromTicketId, r.toTicketId, r.selectedFromTicketId].filter(Boolean) as string[])));
-    await Promise.all(needIds.map(async id => {
-      try { const t = await TicketService.getTicketById(id); if(t?.id) map[id]=t.title || `${t.match.homeTeam} vs ${t.match.awayTeam}`; } catch(e){}
+    const needIds = Array.from(new Set(
+      reqs.flatMap(r => [r.fromTicketId, r.toTicketId, r.selectedFromTicketId].filter(Boolean) as string[])
+    ));
+    const misses = needIds.filter(id => !cache[id]);
+    if (misses.length) {
+      await Promise.all(misses.map(async id => {
+        try { const t = await TicketService.getTicketById(id); if (t?.id) cache[id] = t.title || `${t.match.homeTeam} vs ${t.match.awayTeam}`; }
+        catch {}
+      }));
+    }
+    needIds.forEach(id => { if (cache[id]) map[id] = cache[id]; });
+    return reqs.map(r => ({
+      ...r,
+      fromTitle: map[r.fromTicketId],
+      toTitle: map[r.toTicketId],
+      selectedFromTitle: r.selectedFromTicketId ? map[r.selectedFromTicketId] : undefined
     }));
-  return reqs.map(r => ({ ...r, fromTitle: map[r.fromTicketId], toTitle: map[r.toTicketId], selectedFromTitle: r.selectedFromTicketId ? map[r.selectedFromTicketId] : undefined }));
-  };
+  }, []);
 
   // Real-time subscriptions
+  // Mécanisme de fusion et versionnage pour éviter les courses entre flux
+  const versionRef = useRef(0);
+  const rawMapRef = useRef<Record<string, ExchangeRequest>>({});
+  const incomingIdsRef = useRef<Set<string>>(new Set());
+  const outgoingIdsRef = useRef<Set<string>>(new Set());
+  const stableUidRef = useRef<string | null>(myUid);
+  useEffect(() => { if (myUid) stableUidRef.current = myUid; }, [myUid]);
+
+  const recomputeAndDecorate = useCallback(async () => {
+  const my = stableUidRef.current || myUid;
+    const version = ++versionRef.current;
+    const ids = new Set<string>([...incomingIdsRef.current, ...outgoingIdsRef.current]);
+    const allRaw: ExchangeRequest[] = Array.from(ids).map(id => rawMapRef.current[id]).filter(Boolean) as ExchangeRequest[];
+    // Décoration unique
+    const decorated = await decorate(allRaw);
+    if (version !== versionRef.current) return; // abandon si plus récent arrivé
+    // Split stablement
+    const inc = decorated.filter(r => my && r.toUserId === my).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const out = decorated.filter(r => my && r.fromUserId === my).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const sameKey = (x: DecoratedExchange) => [
+      x.id,
+      x.status,
+      x.selectedFromTicketId,
+      x.fromCompletedConfirmed ? 1 : 0,
+      x.toCompletedConfirmed ? 1 : 0,
+      new Date(x.updatedAt as any).getTime()
+    ].join('|');
+    const arraysEqual = (A: DecoratedExchange[], B: DecoratedExchange[]) => {
+      if (A.length !== B.length) return false;
+      for (let i=0;i<A.length;i++) {
+        const a = A[i], b = B[i];
+        if (!a || !b) return false;
+        if (sameKey(a) !== sameKey(b)) return false;
+      }
+      return true;
+    };
+    if (!arraysEqual(incomingRef.current, inc)) {
+      incomingRef.current = inc;
+      setIncoming(inc);
+    }
+    if (!arraysEqual(outgoingRef.current, out)) {
+      outgoingRef.current = out;
+      setOutgoing(out);
+    }
+  }, [decorate]);
   useEffect(() => {
-    if (!user) return;    
+    if (!user) return;
     setLoading(true);
-    const unsubIn = ExchangeService.subscribeIncoming(async (reqs) => {
-      setIncoming(await decorate(reqs));
+    const unsubIn = ExchangeService.subscribeIncoming((reqs) => {
+      // rafraîchir map + set des ids
+      incomingIdsRef.current = new Set(reqs.map(r => r.id!).filter(Boolean));
+      reqs.forEach(r => {
+        if (!r.id) return;
+        const prev = rawMapRef.current[r.id];
+        if (!prev || new Date(r.updatedAt).getTime() >= new Date(prev.updatedAt as any).getTime()) {
+          rawMapRef.current[r.id] = r;
+        }
+      });
+      recomputeAndDecorate();
     });
-    const unsubOut = ExchangeService.subscribeOutgoing(async (reqs) => {
-      setOutgoing(await decorate(reqs));
+    const unsubOut = ExchangeService.subscribeOutgoing((reqs) => {
+      outgoingIdsRef.current = new Set(reqs.map(r => r.id!).filter(Boolean));
+      reqs.forEach(r => {
+        if (!r.id) return;
+        const prev = rawMapRef.current[r.id];
+        if (!prev || new Date(r.updatedAt).getTime() >= new Date(prev.updatedAt as any).getTime()) {
+          rawMapRef.current[r.id] = r;
+        }
+      });
+      recomputeAndDecorate();
     });
-    // petite temporisation pour éviter clignotement si deux snapshots arrivent successivement
-    const timer = setTimeout(()=> setLoading(false), 250);
+    const timer = setTimeout(() => setLoading(false), 250);
     return () => { unsubIn(); unsubOut(); clearTimeout(timer); };
-  }, [user]);
+  }, [user, recomputeAndDecorate]);
 
   const onRefresh = async () => { 
     // Dans le mode temps réel, on force simplement un redecorate manuel (snapshots déjà actifs)
     setRefreshing(true); 
     try {
-      setIncoming(await decorate(incoming));
-      setOutgoing(await decorate(outgoing));
+      await recomputeAndDecorate();
     } finally { setRefreshing(false); }
   };
 
@@ -62,9 +139,8 @@ const ExchangesScreen: React.FC = () => {
       else if (action === 'reject') res = await ExchangeService.reject(id);
       else res = await ExchangeService.cancel(id);
       if (!res.success) showError(res.error || 'Action échouée');
-  // Pas besoin de reload complet: actions mises à jour via snapshot; on peut forcer redecorate
-  setIncoming(await decorate(incoming));
-  setOutgoing(await decorate(outgoing));
+      // Les snapshots vont mettre à jour, mais on force une recomposition immédiate pour éviter un clignotement
+      await recomputeAndDecorate();
     } catch (e:any){
       console.error('Exchange action error', e); showError('Erreur action');
     }

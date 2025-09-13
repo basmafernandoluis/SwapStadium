@@ -574,6 +574,25 @@ export class ExchangeService {
 		}
 	}
 
+	// Abonnement temps réel à une demande par ID
+	static subscribeById(requestId: string, callback: (request: ExchangeRequest | null) => void): () => void {
+		try {
+			const ref = firestore.collection(this.COLLECTION).doc(requestId);
+			return ref.onSnapshot({
+				next: (snap) => {
+					callback(snap.exists ? this.mapDoc(snap) : null);
+				},
+				error: (err) => {
+					console.error('❌ ExchangeService.subscribeById - erreur snapshot:', err);
+					callback(null);
+				}
+			});
+		} catch (e) {
+			console.error('❌ ExchangeService.subscribeById - exception:', e);
+			return () => {};
+		}
+	}
+
 	// --- Ajout fonctionnalités contact ---
 	static async requestContact(requestId: string): Promise<ExchangeRequestResult> {
 		try {
