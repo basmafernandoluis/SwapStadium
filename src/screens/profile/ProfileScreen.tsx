@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert
+  Alert,
+  TextInput
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
@@ -13,12 +14,25 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { useGlobalToast } from '../../contexts/ToastContext';
+import { AuthService } from '../../services/authService';
 
 const ProfileScreen = () => {
   const { user, signOut } = useAuth();
   const { t, changeLanguage, locale } = useTranslation();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { showSuccess, showError } = useGlobalToast();
+
+  const [phone, setPhone] = useState<string>('');
+  const [whatsapp, setWhatsapp] = useState<string>('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const merged = await AuthService.getCurrentUserMerged();
+      setPhone(merged?.phone || '');
+      setWhatsapp(merged?.whatsapp || '');
+    })();
+  }, []);
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -93,25 +107,25 @@ const ProfileScreen = () => {
         
         <View style={styles.statsContainer}>
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{typeof user?.rating === 'number' ? user.rating.toFixed(1) : '0.0'}</Text>
+            <Text style={styles.statValue}>{typeof (user as any)?.rating === 'number' ? (user as any).rating.toFixed(1) : '0.0'}</Text>
             <Text style={styles.statLabel}>Note</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>{user?.totalExchanges || 0}</Text>
+            <Text style={styles.statValue}>{(user as any)?.totalExchanges || 0}</Text>
             <Text style={styles.statLabel}>Échanges</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
             <View style={styles.verifiedContainer}>
               <Ionicons 
-                name={user?.verified ? "checkmark-circle" : "close-circle"} 
+                name={(user as any)?.verified ? "checkmark-circle" : "close-circle"} 
                 size={20} 
-                color={user?.verified ? "#4CAF50" : "#F44336"} 
+                color={(user as any)?.verified ? "#4CAF50" : "#F44336"} 
               />
             </View>
             <Text style={styles.statLabel}>
-              {user?.verified ? 'Vérifié' : 'Non vérifié'}
+              {(user as any)?.verified ? 'Vérifié' : 'Non vérifié'}
             </Text>
           </View>
         </View>
@@ -127,6 +141,43 @@ const ProfileScreen = () => {
           subtitle="Nom, photo, informations"
           onPress={() => navigation.navigate('EditProfile')}
         />
+
+        {/* Edition Téléphone / WhatsApp */}
+        <View style={styles.editBlock}>
+          <Text style={styles.editLabel}>Téléphone</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Numéro de téléphone"
+            keyboardType="phone-pad"
+            value={phone}
+            onChangeText={setPhone}
+          />
+          <Text style={[styles.editLabel, {marginTop:10}]}>WhatsApp</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Numéro WhatsApp"
+            keyboardType="phone-pad"
+            value={whatsapp}
+            onChangeText={setWhatsapp}
+          />
+          <TouchableOpacity
+            style={[styles.saveBtn, saving && {opacity:0.6}]}
+            disabled={saving}
+            onPress={async ()=>{
+              if (!user?.uid) { showError('Utilisateur non connecté'); return; }
+              try {
+                setSaving(true);
+                await AuthService.updateUserProfile(user.uid, { phone: phone || null as any, whatsapp: whatsapp || null as any });
+                showSuccess('Profil mis à jour');
+              } catch (e:any) {
+                console.error('update profile error', e); showError('Erreur de mise à jour');
+              } finally { setSaving(false); }
+            }}
+          >
+            <Ionicons name="save" size={16} color="white" />
+            <Text style={styles.saveBtnText}>Enregistrer</Text>
+          </TouchableOpacity>
+        </View>
         
         <ProfileItem
           icon="notifications-outline"
@@ -285,6 +336,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     marginTop: 20,
   },
+  editBlock: { paddingHorizontal: 20, paddingBottom: 16 },
+  editLabel: { fontSize: 13, color: '#555', marginBottom: 6, marginTop: 2 },
+  input: { height: 44, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, backgroundColor: '#fafafa' },
+  saveBtn: { marginTop: 12, backgroundColor: '#2196F3', paddingVertical: 10, borderRadius: 8, alignItems: 'center', flexDirection: 'row', justifyContent:'center', gap: 8 },
+  saveBtnText: { color: 'white', fontWeight: '700' },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',

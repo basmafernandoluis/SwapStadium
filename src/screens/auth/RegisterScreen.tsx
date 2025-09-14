@@ -13,6 +13,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
+import { AuthService } from '../../services/authService';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalToast } from '../../contexts/ToastContext';
 
@@ -21,6 +22,8 @@ const RegisterScreen = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -91,8 +94,31 @@ const RegisterScreen = () => {
       console.log('🔄 Début de la création du compte...');
       setLoading(true);
       
-      const result = await signUp(email, password, displayName);
-      console.log('✅ Compte créé avec succès:', result);
+  const result = await signUp(email, password, displayName);
+  console.log('✅ Compte créé avec succès:', result);
+
+      // Enregistrer les coordonnées facultatives dans le profil
+      try {
+        let uid = (result as any)?.uid || (result as any)?.id || (result as any)?.user?.uid;
+        if (!uid) {
+          // Fallback: utiliser l'utilisateur courant et réessayer brièvement si nécessaire
+          const tryGetUid = async () => {
+            const cu = AuthService.getCurrentUser();
+            return cu?.uid;
+          };
+          uid = await tryGetUid();
+          if (!uid) { await new Promise(r=>setTimeout(r, 250)); uid = await tryGetUid(); }
+          if (!uid) { await new Promise(r=>setTimeout(r, 250)); uid = await tryGetUid(); }
+        }
+        if (uid && (phone || whatsapp)) {
+          const payload: any = {};
+          if (phone) payload.phone = phone.trim();
+          if (whatsapp) payload.whatsapp = whatsapp.trim();
+          if (Object.keys(payload).length) {
+            await AuthService.updateUserProfile(uid, payload);
+          }
+        }
+      } catch (e) { /* noop */ }
       
       // Toast de succès détaillé
       showSuccess(`🎉 Bienvenue ${displayName} !\n\nVotre compte SwapStadium a été créé avec succès. Vous pouvez maintenant:\n• Publier vos billets d'échange\n• Rechercher des billets\n• Échanger avec d'autres supporters`);
@@ -155,6 +181,30 @@ const RegisterScreen = () => {
               value={displayName}
               onChangeText={setDisplayName}
               autoCapitalize="words"
+            />
+          </View>
+
+          <View style={styles.inputContainer}>
+            <Ionicons name="call-outline" size={20} color="#666" style={styles.inputIcon} />
+            <TextInput
+              style={styles.input}
+              placeholder="Téléphone (optionnel)"
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              autoCapitalize="none"
+            />
+          </View>
+
+          <View style={styles.inputContainer}>
+            <Ionicons name="logo-whatsapp" size={20} color="#666" style={styles.inputIcon} />
+            <TextInput
+              style={styles.input}
+              placeholder="WhatsApp (optionnel)"
+              value={whatsapp}
+              onChangeText={setWhatsapp}
+              keyboardType="phone-pad"
+              autoCapitalize="none"
             />
           </View>
 

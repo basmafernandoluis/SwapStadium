@@ -258,6 +258,45 @@ const ExchangesScreen: React.FC = () => {
             })()}
           </View>
         )}
+        {item.status === 'completed' && (
+          <View style={styles.confirmBanner}>
+            <View style={styles.confirmHeader}>
+              <Ionicons name="checkmark-done" size={18} color="#16a34a" />
+              <Text style={styles.confirmTitle}>Échange finalisé</Text>
+            </View>
+            {(() => {
+              const amFrom = myUid ? (item.fromUserId === myUid) : false;
+              const counterpart = amFrom ? (item.toContact || null) : (item.fromContact || null);
+              if (!counterpart) return null;
+              return (
+                <View style={{marginTop:6, backgroundColor:'#e6fffb', borderRadius:8, padding:10, borderWidth:1, borderColor:'#b2f5ea'}}>
+                  <Text style={[styles.confirmTitle, {color:'#0f766e', marginBottom:6}]}>Coordonnées (masquées) de l'autre partie</Text>
+                  {counterpart.emailMasked && (
+                    <View style={styles.confirmRow}>
+                      <Ionicons name="mail" size={14} color="#0f766e" />
+                      <Text style={styles.confirmText}>{counterpart.emailMasked}</Text>
+                    </View>
+                  )}
+                  {counterpart.phoneMasked && (
+                    <View style={styles.confirmRow}>
+                      <Ionicons name="call" size={14} color="#0f766e" />
+                      <Text style={styles.confirmText}>{counterpart.phoneMasked}</Text>
+                    </View>
+                  )}
+                  {counterpart.whatsappMasked && (
+                    <View style={styles.confirmRow}>
+                      <Ionicons name="logo-whatsapp" size={14} color="#0f766e" />
+                      <Text style={styles.confirmText}>{counterpart.whatsappMasked}</Text>
+                    </View>
+                  )}
+                  {!counterpart.emailMasked && !counterpart.phoneMasked && !counterpart.whatsappMasked && (
+                    <Text style={styles.confirmHint}>Aucune coordonnée fournie pour le moment.</Text>
+                  )}
+                </View>
+              );
+            })()}
+          </View>
+        )}
         {!myUid && <Text style={{marginTop:6,color:'#a00',fontSize:11}}>Non connecté: actions cachées</Text>}
         {myUid && !(isIncoming || isOutgoing) && <Text style={{marginTop:6,color:'#a00',fontSize:11}}>Note: cette demande ne vous appartient pas (uid: {myUid?.slice?.(0,6)}…)</Text>}
       </View>

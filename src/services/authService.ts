@@ -1,11 +1,13 @@
 import firebase from 'firebase/app';
-import { auth } from './firebase';
+import { auth, firestore } from './firebase';
 
 export interface User {
   uid: string;
   email: string;
   displayName?: string;
   photoURL?: string;
+  phone?: string;
+  whatsapp?: string;
 }
 
 export interface AuthResult {
@@ -34,6 +36,15 @@ export class AuthService {
         displayName: firebaseUser.displayName || undefined,
         photoURL: firebaseUser.photoURL || undefined,
       };
+
+      // Upsert du profil minimal dans users/{uid} pour garantir la présence d'un email côté échanges
+      try {
+        await firestore.collection('users').doc(user.uid).set({
+          email: user.email,
+          displayName: user.displayName || null,
+          photoURL: user.photoURL || null,
+        }, { merge: true });
+      } catch {}
       
       return { success: true, user };
     } catch (error: any) {
@@ -69,6 +80,14 @@ export class AuthService {
         displayName: firebaseUser.displayName || displayName,
         photoURL: firebaseUser.photoURL || undefined,
       };
+      // Crée/merge un document profil utilisateur minimal
+      try {
+        await firestore.collection('users').doc(user.uid).set({
+          email: user.email,
+          displayName: user.displayName || null,
+          photoURL: user.photoURL || null,
+        }, { merge: true });
+      } catch {}
       
       return { success: true, user };
     } catch (error: any) {
@@ -104,6 +123,35 @@ export class AuthService {
       displayName: firebaseUser.displayName || undefined,
       photoURL: firebaseUser.photoURL || undefined,
     };
+  }
+
+  // Version asynchrone qui fusionne les données du doc Firestore users/{uid}
+  static async getCurrentUserMerged(): Promise<User | null> {
+    const base = this.getCurrentUser();
+    if (!base) return null;
+    try {
+      const snap = await firestore.collection('users').doc(base.uid).get();
+      const data = snap.exists ? (snap.data() as any) : {};
+      return {
+        ...base,
+        displayName: data.displayName ?? base.displayName,
+        photoURL: data.photoURL ?? base.photoURL,
+        phone: data.phone ?? undefined,
+        whatsapp: data.whatsapp ?? undefined,
+      };
+    } catch {
+      return base;
+    }
+  }
+
+  static async updateUserProfile(userId: string, updates: Partial<User>): Promise<void> {
+    // Met à jour le profil dans users/{uid} (email affiché uniquement pour masquage côté échange)
+    const allowed: any = {};
+    if (typeof updates.displayName !== 'undefined') allowed.displayName = updates.displayName || null;
+    if (typeof updates.photoURL !== 'undefined') allowed.photoURL = updates.photoURL || null;
+    if (typeof updates.phone !== 'undefined') allowed.phone = updates.phone || null;
+    if (typeof updates.whatsapp !== 'undefined') allowed.whatsapp = updates.whatsapp || null;
+    try { await firestore.collection('users').doc(userId).set(allowed, { merge: true }); } catch {}
   }
   
   static onAuthStateChanged(callback: (user: User | null) => void): () => void {

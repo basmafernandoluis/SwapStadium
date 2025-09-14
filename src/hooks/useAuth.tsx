@@ -1,12 +1,11 @@
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
-import { AuthService } from '../services/authService';
-import { User } from '../types';
+import { AuthService, User } from '../services/authService';
 
 interface AuthContextType {
   user: User | null;
   firebaseUser: any | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<User>;
   signUp: (email: string, password: string, displayName: string) => Promise<User>;
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
@@ -44,8 +43,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signIn = async (email: string, password: string) => {
     try {
       setLoading(true);
-      const userData = await AuthService.signIn(email, password);
-      setUser(userData);
+      const res = await AuthService.signIn(email, password);
+      if (!res.success || !res.user) {
+        throw new Error(res.error || 'Erreur de connexion');
+      }
+      setUser(res.user);
+      return res.user;
     } catch (error) {
       console.error('Erreur de connexion:', error);
       throw error;
@@ -59,15 +62,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setLoading(true);
       console.log('🔥 Hook useAuth - Début de l\'inscription:', { email, displayName });
       
-      const userData = await AuthService.signUp(email, password, displayName);
-      console.log('✅ Hook useAuth - Inscription réussie:', userData);
-      
-      setUser(userData);
+      const res = await AuthService.signUp(email, password, displayName);
+      console.log('✅ Hook useAuth - Inscription réussie:', res);
+      if (!res.success || !res.user) {
+        throw new Error(res.error || 'Erreur lors de l\'inscription');
+      }
+      setUser(res.user);
       
       // Log pour confirmer la mise à jour de l'état
       console.log('👤 Hook useAuth - Utilisateur connecté automatiquement après inscription');
       
-      return userData;
+      return res.user;
     } catch (error) {
       console.error('❌ Hook useAuth - Erreur d\'inscription:', error);
       throw error;
@@ -91,7 +96,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!user) throw new Error('Utilisateur non connecté');
     
     try {
-      await AuthService.updateUserProfile(user.id, updates);
+      await AuthService.updateUserProfile(user.uid, updates);
       setUser({ ...user, ...updates });
     } catch (error) {
       console.error('Erreur de mise à jour du profil:', error);

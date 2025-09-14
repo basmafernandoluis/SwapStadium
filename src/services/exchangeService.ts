@@ -25,8 +25,8 @@ export interface ExchangeRequest {
 	toContactRequested?: boolean;
 	fromContactShared?: boolean;
 	toContactShared?: boolean;
-	fromContact?: { emailMasked?: string; phoneMasked?: string } | null;
-	toContact?: { emailMasked?: string; phoneMasked?: string } | null;
+	fromContact?: { emailMasked?: string; phoneMasked?: string; whatsappMasked?: string } | null;
+	toContact?: { emailMasked?: string; phoneMasked?: string; whatsappMasked?: string } | null;
 }
 
 export interface ExchangeRequestResult {
@@ -273,6 +273,20 @@ export class ExchangeService {
 			}
 
 			const now = new Date();
+
+			// Préparer les coordonnées masquées du demandeur dès la création (masquées et optionnelles)
+			let fromContact: any = null;
+			try {
+				const fromUserSnap = await firestore.collection('users').doc(fromTicket.userId).get();
+				const mask = (v?: string) => (v ? v.replace(/(.{3}).+(@?)/, '$1***$2') : undefined);
+				if (fromUserSnap.exists) {
+					const p: any = fromUserSnap.data() || {};
+					const raw = { emailMasked: mask(p.email), phoneMasked: mask(p.phone), whatsappMasked: mask(p.whatsapp) } as any;
+					Object.keys(raw).forEach((k) => { if (raw[k] === undefined) delete raw[k]; });
+					fromContact = Object.keys(raw).length ? raw : null;
+				}
+			} catch {}
+
 			const request: Omit<ExchangeRequest, 'id'> = {
 				fromTicketId,
 				toTicketId,
@@ -286,9 +300,9 @@ export class ExchangeService {
 						toCompletedConfirmed: false,
 				fromContactRequested: false,
 				toContactRequested: false,
-				fromContactShared: false,
+				fromContactShared: !!fromContact,
 				toContactShared: false,
-				fromContact: null,
+				fromContact,
 				toContact: null,
 			};
 
@@ -389,8 +403,41 @@ export class ExchangeService {
 				if (data.toUserId !== currentUser.uid) throw new Error('Non autorisé');
 				if (data.status !== 'pending') throw new Error('Statut invalide');
 
-				// Étape acceptation: seule la demande passe en 'accepted'. Les billets seront mis à jour lors de 'complete()'.
-				tx.update(reqRef, { status: 'accepted', updatedAt: firebase.firestore.Timestamp.fromDate(new Date()) });
+				// Charger les profils pour masquage contact
+				const fromUserRef = firestore.collection('users').doc(data.fromUserId);
+				const toUserRef = firestore.collection('users').doc(data.toUserId);
+				const [fromUserSnap, toUserSnap] = await Promise.all([tx.get(fromUserRef), tx.get(toUserRef)]);
+				const mask = (v?: string) => (v ? v.replace(/(.{3}).+(@?)/, '$1***$2') : undefined);
+				const sanitizeMasked = (m: { emailMasked?: string; phoneMasked?: string; whatsappMasked?: string }) => {
+					const obj: any = {};
+					if (m.emailMasked !== undefined) obj.emailMasked = m.emailMasked;
+					if (m.phoneMasked !== undefined) obj.phoneMasked = m.phoneMasked;
+					if (m.whatsappMasked !== undefined) obj.whatsappMasked = m.whatsappMasked;
+					// Retire les clés undefined et retourne null si vide
+					Object.keys(obj).forEach((k) => { if (obj[k] === undefined) delete obj[k]; });
+					return Object.keys(obj).length ? obj : null;
+				};
+				const fromProfile: any = fromUserSnap.exists ? fromUserSnap.data() : {};
+				const toProfile: any = toUserSnap.exists ? toUserSnap.data() : {};
+				// Fallback: si le profil du destinataire n'a pas d'email stocké, utiliser l'email de l'utilisateur courant pour garantir au moins emailMasked
+				if (!toProfile.email) {
+					const cu = AuthService.getCurrentUser();
+					if (cu?.email) toProfile.email = cu.email;
+				}
+				const fromMaskedRaw = { emailMasked: mask(fromProfile.email), phoneMasked: mask(fromProfile.phone), whatsappMasked: mask(fromProfile.whatsapp) };
+				const toMaskedRaw = { emailMasked: mask(toProfile.email), phoneMasked: mask(toProfile.phone), whatsappMasked: mask(toProfile.whatsapp) };
+				const fromMasked = sanitizeMasked(fromMaskedRaw);
+				const toMasked = sanitizeMasked(toMaskedRaw);
+
+				// Étape acceptation: passe en 'accepted' et colle les contacts masqués des deux côtés
+				tx.update(reqRef, {
+					status: 'accepted',
+					updatedAt: firebase.firestore.Timestamp.fromDate(new Date()),
+					fromContact: fromMasked,
+					toContact: toMasked,
+					fromContactShared: !!fromMasked,
+					toContactShared: !!toMasked,
+				});
 				return { id: reqSnap.id, ...data, status: 'accepted' };
 			});
 
@@ -423,7 +470,40 @@ export class ExchangeService {
 				if (fromT.userId !== data.fromUserId) throw new Error('Ticket non valide');
 				if (fromT.status !== 'active') throw new Error('Ticket non actif');
 
-				tx.update(reqRef, { status: 'accepted', selectedFromTicketId, updatedAt: firebase.firestore.Timestamp.fromDate(new Date()) });
+				// Profils et masquage
+				const fromUserRef = firestore.collection('users').doc(data.fromUserId);
+				const toUserRef = firestore.collection('users').doc(data.toUserId);
+				const [fromUserSnap, toUserSnap] = await Promise.all([tx.get(fromUserRef), tx.get(toUserRef)]);
+				const mask = (v?: string) => (v ? v.replace(/(.{3}).+(@?)/, '$1***$2') : undefined);
+				const sanitizeMasked = (m: { emailMasked?: string; phoneMasked?: string; whatsappMasked?: string }) => {
+					const obj: any = {};
+					if (m.emailMasked !== undefined) obj.emailMasked = m.emailMasked;
+					if (m.phoneMasked !== undefined) obj.phoneMasked = m.phoneMasked;
+					if (m.whatsappMasked !== undefined) obj.whatsappMasked = m.whatsappMasked;
+					Object.keys(obj).forEach((k) => { if (obj[k] === undefined) delete obj[k]; });
+					return Object.keys(obj).length ? obj : null;
+				};
+				const fromProfile: any = fromUserSnap.exists ? fromUserSnap.data() : {};
+				const toProfile: any = toUserSnap.exists ? toUserSnap.data() : {};
+				// Fallback email pour le destinataire (utilisateur courant)
+				if (!toProfile.email) {
+					const cu = AuthService.getCurrentUser();
+					if (cu?.email) toProfile.email = cu.email;
+				}
+				const fromMaskedRaw = { emailMasked: mask(fromProfile.email), phoneMasked: mask(fromProfile.phone), whatsappMasked: mask(fromProfile.whatsapp) };
+				const toMaskedRaw = { emailMasked: mask(toProfile.email), phoneMasked: mask(toProfile.phone), whatsappMasked: mask(toProfile.whatsapp) };
+				const fromMasked = sanitizeMasked(fromMaskedRaw);
+				const toMasked = sanitizeMasked(toMaskedRaw);
+
+				tx.update(reqRef, {
+					status: 'accepted',
+					selectedFromTicketId,
+					updatedAt: firebase.firestore.Timestamp.fromDate(new Date()),
+					fromContact: fromMasked,
+					toContact: toMasked,
+					fromContactShared: !!fromMasked,
+					toContactShared: !!toMasked,
+				});
 				return { id: reqSnap.id, ...data, status: 'accepted', selectedFromTicketId };
 			});
 
@@ -625,11 +705,13 @@ export class ExchangeService {
 			if (!snap.exists) return { success: false, error: 'Demande introuvable' };
 			const data: any = snap.data();
 			if (data.fromUserId !== currentUser.uid && data.toUserId !== currentUser.uid) return { success: false, error: 'Non autorisé' };
-			const mask = (v?: string) => v ? v.replace(/(.{3}).+(@?)/,'$1***$2') : undefined;
-			const masked = { emailMasked: mask(contact.email), phoneMasked: mask(contact.phone) };
+			const mask = (v?: string) => (v ? v.replace(/(.{3}).+(@?)/, '$1***$2') : undefined);
+			const rawMasked = { emailMasked: mask(contact.email), phoneMasked: mask(contact.phone) } as any;
+			Object.keys(rawMasked).forEach((k) => { if (rawMasked[k] === undefined) delete rawMasked[k]; });
+			const masked = Object.keys(rawMasked).length ? rawMasked : null;
 			const isFrom = data.fromUserId === currentUser.uid;
 			await reqRef.update({
-				[isFrom ? 'fromContactShared' : 'toContactShared']: true,
+				[isFrom ? 'fromContactShared' : 'toContactShared']: !!masked,
 				[isFrom ? 'fromContact' : 'toContact']: masked,
 				updatedAt: firebase.firestore.Timestamp.fromDate(new Date())
 			});
