@@ -22,6 +22,11 @@ const ExchangesScreen: React.FC = () => {
   const [selectingFor, setSelectingFor] = useState<ExchangeRequest | null>(null);
   const [requesterActiveTickets, setRequesterActiveTickets] = useState<Ticket[]>([]);
   const [selectedFromId, setSelectedFromId] = useState<string | null>(null);
+  const [detailsVisible, setDetailsVisible] = useState(false);
+  const [detailsFor, setDetailsFor] = useState<DecoratedExchange | null>(null);
+  const [detailsFromTicket, setDetailsFromTicket] = useState<Ticket | null>(null);
+  const [detailsToTicket, setDetailsToTicket] = useState<Ticket | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
   const incomingRef = useRef<DecoratedExchange[]>([]);
   const outgoingRef = useRef<DecoratedExchange[]>([]);
   const rawCounterpartsRef = useRef<Record<string, { email?: string; phone?: string; whatsapp?: string }>>({});
@@ -205,6 +210,28 @@ const ExchangesScreen: React.FC = () => {
     }
   };
 
+  const openDetails = async (item: DecoratedExchange) => {
+    setDetailsFor(item);
+    setDetailsVisible(true);
+    setDetailsLoading(true);
+    setDetailsFromTicket(null);
+    setDetailsToTicket(null);
+    try {
+      const fromId = item.selectedFromTicketId || item.fromTicketId;
+      const toId = item.toTicketId;
+      const [from, to] = await Promise.all([
+        TicketService.getTicketById(fromId),
+        TicketService.getTicketById(toId)
+      ]);
+      if (from && from.id) setDetailsFromTicket(from);
+      if (to && to.id) setDetailsToTicket(to);
+    } catch (e) {
+      // noop; UI will show fallbacks
+    } finally {
+      setDetailsLoading(false);
+    }
+  };
+
   const confirmAcceptWithSelection = async () => {
     if (!selectingFor || !selectedFromId) return;
     try {
@@ -279,6 +306,9 @@ const ExchangesScreen: React.FC = () => {
                 <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#F44336'}]} onPress={()=>actOn('reject', item.id!)}>
                   <Text style={styles.smallBtnText}>Refuser</Text>
                 </TouchableOpacity>
+                <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#374151'}]} onPress={()=>openDetails(item)}>
+                  <Text style={styles.smallBtnText}>Détails</Text>
+                </TouchableOpacity>
               </>
             )}
             {isOutgoing && item.status === 'pending' && (
@@ -350,19 +380,19 @@ const ExchangesScreen: React.FC = () => {
                   {/* Quick actions only for a cleaner UI */}
                   <View style={{flexDirection:'row', gap: 10, marginTop: 8, flexWrap:'wrap'}}>
                     {(raw?.email || (counterpart.emailMasked && isRawLoading)) && (
-                      <TouchableOpacity disabled={!raw?.email} onPress={() => raw?.email && openEmail(raw.email)} style={[styles.qBtn, {backgroundColor:'#1e3a8a', opacity: raw?.email ? 1 : 0.65}]}> 
+                      <TouchableOpacity disabled={!raw?.email} onPress={() => raw?.email && openEmail(raw.email)} style={[styles.qBtn, {backgroundColor:'#1e3a8a', opacity: raw?.email ? 1 : 0.65}]}>
                         <Ionicons name="mail" size={14} color="#fff" />
                         {raw?.email ? <Text style={styles.qBtnText}>Email</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
                       </TouchableOpacity>
                     )}
                     {(raw?.phone || raw?.whatsapp || counterpart.phoneMasked || counterpart.whatsappMasked) && (
-                      <TouchableOpacity disabled={!raw?.phone && !raw?.whatsapp} onPress={() => (raw?.phone || raw?.whatsapp) && openCall(raw?.phone || raw?.whatsapp)} style={[styles.qBtn, {backgroundColor:'#064e3b', opacity: (raw?.phone || raw?.whatsapp) ? 1 : 0.65}]}> 
+                      <TouchableOpacity disabled={!raw?.phone && !raw?.whatsapp} onPress={() => (raw?.phone || raw?.whatsapp) && openCall(raw?.phone || raw?.whatsapp)} style={[styles.qBtn, {backgroundColor:'#064e3b', opacity: (raw?.phone || raw?.whatsapp) ? 1 : 0.65}]}>
                         <Ionicons name="call" size={14} color="#fff" />
                         {(raw?.phone || raw?.whatsapp) ? <Text style={styles.qBtnText}>Appeler</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
                       </TouchableOpacity>
                     )}
                     {(raw?.whatsapp || raw?.phone || counterpart.whatsappMasked || counterpart.phoneMasked) && (
-                      <TouchableOpacity disabled={!raw?.whatsapp && !raw?.phone} onPress={() => (raw?.whatsapp || raw?.phone) && openWhatsApp(raw?.whatsapp || raw?.phone)} style={[styles.qBtn, {backgroundColor:'#065f46', opacity: (raw?.whatsapp || raw?.phone) ? 1 : 0.65}]}> 
+                      <TouchableOpacity disabled={!raw?.whatsapp && !raw?.phone} onPress={() => (raw?.whatsapp || raw?.phone) && openWhatsApp(raw?.whatsapp || raw?.phone)} style={[styles.qBtn, {backgroundColor:'#065f46', opacity: (raw?.whatsapp || raw?.phone) ? 1 : 0.65}]}>
                         <Ionicons name="logo-whatsapp" size={14} color="#fff" />
                         {(raw?.whatsapp || raw?.phone) ? <Text style={styles.qBtnText}>WhatsApp</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
                       </TouchableOpacity>
@@ -413,6 +443,97 @@ const ExchangesScreen: React.FC = () => {
         contentContainerStyle={styles.list}
         stickySectionHeadersEnabled={false}
       />
+      {/* Modal détails demande */}
+      <Modal visible={detailsVisible} animationType="fade" transparent onRequestClose={()=>setDetailsVisible(false)}>
+        <View style={mstyles.overlay}>
+          <View style={[mstyles.card,{maxHeight:480}]}> 
+            <Text style={mstyles.title}>Détails de la demande</Text>
+            {detailsFor ? (
+              <View style={{gap:8}}>
+                {detailsLoading && (
+                  <View style={{alignItems:'center', paddingVertical:8}}>
+                    <ActivityIndicator color="#2196F3" />
+                    <Text style={{fontSize:12,color:'#6b7280',marginTop:4}}>Chargement des billets…</Text>
+                  </View>
+                )}
+                {/* Billet du demandeur */}
+                <Text style={styles.reqTitle}>Billet du demandeur</Text>
+                {detailsFromTicket ? (
+                  <View style={{backgroundColor:'#f8fafc', padding:10, borderRadius:8}}>
+                    <Text style={{fontSize:14,fontWeight:'700',color:'#111'}}>{detailsFromTicket.title}</Text>
+                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                      {detailsFromTicket.match.homeTeam} vs {detailsFromTicket.match.awayTeam} • {detailsFromTicket.match.competition}
+                    </Text>
+                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                      {new Date(detailsFromTicket.match.date).toLocaleDateString('fr-FR')} • {detailsFromTicket.match.stadium}
+                    </Text>
+                    <Text style={{fontSize:12,color:'#111', marginTop:6}}>
+                      Section {detailsFromTicket.currentSeat.section} • Rangée {detailsFromTicket.currentSeat.row} • Place {String((detailsFromTicket.currentSeat as any).number)}
+                    </Text>
+                    {!!detailsFromTicket.desiredSeat && (
+                      <Text style={{fontSize:12,color:'#4b5563', marginTop:2}}>
+                        Souhaite: Section {detailsFromTicket.desiredSeat.section} • Rangée {detailsFromTicket.desiredSeat.row} • Place {String((detailsFromTicket.desiredSeat as any).number)}
+                      </Text>
+                    )}
+                  </View>
+                ) : (
+                  <Text style={styles.message}>{detailsFor.selectedFromTitle || detailsFor.fromTitle || detailsFor.fromTicketId}</Text>
+                )}
+
+                <Ionicons name="swap-horizontal" size={16} color="#2196F3" style={{marginVertical:6, alignSelf:'center'}} />
+
+                {/* Billet cible */}
+                <Text style={styles.reqTitle}>Billet cible</Text>
+                {detailsToTicket ? (
+                  <View style={{backgroundColor:'#f8fafc', padding:10, borderRadius:8}}>
+                    <Text style={{fontSize:14,fontWeight:'700',color:'#111'}}>{detailsToTicket.title}</Text>
+                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                      {detailsToTicket.match.homeTeam} vs {detailsToTicket.match.awayTeam} • {detailsToTicket.match.competition}
+                    </Text>
+                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                      {new Date(detailsToTicket.match.date).toLocaleDateString('fr-FR')} • {detailsToTicket.match.stadium}
+                    </Text>
+                    <Text style={{fontSize:12,color:'#111', marginTop:6}}>
+                      Section {detailsToTicket.currentSeat.section} • Rangée {detailsToTicket.currentSeat.row} • Place {String((detailsToTicket.currentSeat as any).number)}
+                    </Text>
+                    {!!detailsToTicket.desiredSeat && (
+                      <Text style={{fontSize:12,color:'#4b5563', marginTop:2}}>
+                        Souhaite: Section {detailsToTicket.desiredSeat.section} • Rangée {detailsToTicket.desiredSeat.row} • Place {String((detailsToTicket.desiredSeat as any).number)}
+                      </Text>
+                    )}
+                  </View>
+                ) : (
+                  <Text style={styles.message}>{detailsFor.toTitle || detailsFor.toTicketId}</Text>
+                )}
+                {!!detailsFor.message && (
+                  <>
+                    <Text style={styles.reqTitle}>Message du demandeur</Text>
+                    <View style={{backgroundColor:'#f3f4f6',padding:10,borderRadius:8}}>
+                      <Text style={{fontSize:13,color:'#374151'}}>{detailsFor.message}</Text>
+                    </View>
+                  </>
+                )}
+                <Text style={styles.date}>Créée le {new Date(detailsFor.createdAt).toLocaleDateString('fr-FR')}</Text>
+                <View style={{flexDirection:'row', gap: 12, marginTop: 6}}>
+                  <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#9E9E9E'}]} onPress={()=>setDetailsVisible(false)}>
+                    <Text style={styles.smallBtnText}>Fermer</Text>
+                  </TouchableOpacity>
+                  {detailsFor.toUserId === myUid && detailsFor.status==='pending' && (
+                    <>
+                      <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#4CAF50'}]} onPress={()=>{ setDetailsVisible(false); openSelectForAccept(detailsFor); }}>
+                        <Text style={styles.smallBtnText}>Accepter</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#F44336'}]} onPress={()=>{ setDetailsVisible(false); actOn('reject', detailsFor.id!); }}>
+                        <Text style={styles.smallBtnText}>Refuser</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
       {/* Modal de sélection du billet du demandeur */}
       <Modal visible={selectVisible} animationType="slide" transparent onRequestClose={()=>setSelectVisible(false)}>
         <View style={mstyles.overlay}>

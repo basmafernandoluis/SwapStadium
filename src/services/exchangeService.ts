@@ -39,6 +39,7 @@ export interface ExchangeRequestResult {
 
 export class ExchangeService {
 	private static readonly COLLECTION = 'exchangeRequests';
+    private static warnedIndex = { incoming: false, outgoing: false, between: false };
 
 	// --- REAL-TIME SUBSCRIPTIONS (ajoutés) ---
 	// Retourne une fonction d'unsubscribe
@@ -57,7 +58,10 @@ export class ExchangeService {
 					},
 					error: (err) => {
 						if (err?.message?.includes('index')) {
-							console.warn('⚠️ ExchangeService.subscribeIncoming - index manquant, fallback sans orderBy');
+							if (!this.warnedIndex.incoming) {
+								this.warnedIndex.incoming = true;
+								console.log('[ExchangeService] Fallback sans index (incoming)');
+							}
 							if (unsub) { try { unsub(); } catch {} }
 							unsub = baseQuery.onSnapshot(snap => {
 								const sorted = [...snap.docs].sort((a,b) => {
@@ -97,7 +101,10 @@ export class ExchangeService {
 					},
 					error: (err) => {
 						if (err?.message?.includes('index')) {
-							console.warn('⚠️ ExchangeService.subscribeOutgoing - index manquant, fallback sans orderBy');
+							if (!this.warnedIndex.outgoing) {
+								this.warnedIndex.outgoing = true;
+								console.log('[ExchangeService] Fallback sans index (outgoing)');
+							}
 							if (unsub) { try { unsub(); } catch {} }
 							unsub = baseQuery.onSnapshot(snap => {
 								const sorted = [...snap.docs].sort((a,b) => {
@@ -168,7 +175,10 @@ export class ExchangeService {
 						},
 						error: (err) => {
 							if (err?.message?.includes('index')) {
-								console.warn(`⚠️ ExchangeService.subscribeRequestBetween - index manquant (${label}), fallback`);
+								if (!this.warnedIndex.between) {
+									this.warnedIndex.between = true;
+									console.log(`[ExchangeService] Fallback sans index (between: ${label})`);
+								}
 								const unsub = base.onSnapshot((snap2) => {
 									const docs = [...snap2.docs].sort((a,b) => {
 										const au = (a.data().updatedAt as firebase.firestore.Timestamp)?.toMillis?.() || 0;

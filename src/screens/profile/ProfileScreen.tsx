@@ -58,18 +58,6 @@ const ProfileScreen = () => {
     );
   };
 
-  // Fonction de déconnexion rapide pour les tests
-  const handleQuickSignOut = async () => {
-    try {
-      showSuccess('🔄 Déconnexion rapide...');
-      await signOut();
-      showSuccess('✅ Déconnecté ! Vous pouvez maintenant tester avec un autre compte');
-    } catch (error: any) {
-      console.error('Erreur de déconnexion rapide:', error);
-      showError(`❌ Erreur: ${error.message || 'Veuillez réessayer'}`);
-    }
-  };
-
   const ProfileItem = ({ icon, title, subtitle, onPress, showArrow = true }: any) => (
     <TouchableOpacity style={styles.profileItem} onPress={onPress}>
       <View style={styles.profileItemLeft}>
@@ -206,10 +194,12 @@ const ProfileScreen = () => {
         <ProfileItem
           icon="help-circle-outline"
           title="Centre d'aide"
-          onPress={() => Alert.alert(
-            'Guide de test 🧪', 
-            '1. Cliquez sur "Déconnexion rapide"\n2. Créez un nouveau compte\n3. Testez les fonctionnalités\n4. Répétez avec d\'autres comptes\n\nCela vous permet de tester les échanges entre utilisateurs !'
-          )}
+          onPress={() =>
+            Alert.alert(
+              "Centre d'aide",
+              "Consultez la FAQ ou contactez-nous à support@swapstadium.com. Nous vous répondrons rapidement."
+            )
+          }
         />
         
         <ProfileItem
@@ -221,14 +211,6 @@ const ProfileScreen = () => {
 
       {/* Section Déconnexion */}
       <View style={styles.section}>
-        <ProfileItem
-          icon="flash-outline"
-          title="🚀 Déconnexion rapide (Test)"
-          subtitle="Pour tester avec d'autres utilisateurs"
-          onPress={handleQuickSignOut}
-          showArrow={false}
-        />
-        
         <ProfileItem
           icon="log-out-outline"
           title="Se déconnecter"

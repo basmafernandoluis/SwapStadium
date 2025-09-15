@@ -57,6 +57,7 @@ export interface TicketResult {
 
 export class TicketService {
   private static readonly COLLECTION_NAME = 'tickets';
+  private static warned = { my: false, public: false, allActive: false, myList: false };
 
   // --- REAL-TIME SUBSCRIPTIONS (ajoutés) ---
   // Pattern: retourne une fonction d'unsubscribe. Le callback reçoit { tickets, fromCache?: boolean }
@@ -93,7 +94,7 @@ export class TicketService {
           },
           error: (err) => {
             if (err?.message?.includes('index') || err?.code === 'failed-precondition') {
-              console.warn('⚠️ TicketService.subscribeMyTickets - index manquant, fallback sans orderBy');
+              if (!this.warned.my) { this.warned.my = true; console.log('[TicketService] Fallback sans index (subscribeMyTickets)'); }
               // Fallback simple + tri local
               if (unsub) { try { unsub(); } catch {} }
               unsub = baseQuery.onSnapshot((snap) => {
@@ -143,6 +144,7 @@ export class TicketService {
           .get();
       } catch (err: any) {
         if (err?.message?.includes('index') || err?.code === 'failed-precondition') {
+          if (!this.warned.myList) { this.warned.myList = true; console.log('[TicketService] Fallback sans index (getMyTickets)'); }
           snapshot = await firestore.collection(this.COLLECTION_NAME)
             .where('userId', '==', userId)
             .where('status', '==', 'active')
@@ -207,7 +209,7 @@ export class TicketService {
           },
           error: (err) => {
             if (err?.message?.includes('index') || err?.code === 'failed-precondition') {
-              console.warn('⚠️ TicketService.subscribePublicActiveTickets - index manquant, fallback sans orderBy');
+              if (!this.warned.public) { this.warned.public = true; console.log('[TicketService] Fallback sans index (subscribePublicActiveTickets)'); }
               if (unsub) { try { unsub(); } catch {} }
               unsub = baseQuery.onSnapshot((snap) => {
                 const sortedDocs = [...snap.docs].sort((a,b) => {
@@ -315,7 +317,7 @@ export class TicketService {
           .get();
       } catch (err: any) {
         if (err?.message?.includes('index') || err?.code === 'failed-precondition') {
-          console.warn('⚠️ TicketService - Index manquant pour (userId, createdAt desc). Fallback tri local.');
+          if (!this.warned.myList) { this.warned.myList = true; console.log('[TicketService] Fallback sans index (getMyTickets)'); }
           // Fallback sans orderBy puis tri local
           snapshot = await firestore.collection(this.COLLECTION_NAME)
             .where('userId', '==', currentUser.uid)
@@ -371,7 +373,7 @@ export class TicketService {
           .get();
       } catch (err: any) {
         if (err?.message?.includes('index') || err?.code === 'failed-precondition') {
-          console.warn('⚠️ TicketService - Index manquant pour (status, createdAt desc). Fallback tri local.');
+          if (!this.warned.allActive) { this.warned.allActive = true; console.log('[TicketService] Fallback sans index (getAllActiveTickets)'); }
           snapshot = await firestore.collection(this.COLLECTION_NAME)
             .where('status', '==', 'active')
             .get();
@@ -432,7 +434,7 @@ export class TicketService {
         snapshot = await baseQuery.orderBy('createdAt', 'desc').limit(options?.limit || 50).get();
       } catch (err: any) {
         if (err?.message?.includes('index') || err?.code === 'failed-precondition') {
-          console.warn('⚠️ TicketService - Index manquant pour feed public. Fallback tri local.');
+          if (!this.warned.public) { this.warned.public = true; console.log('[TicketService] Fallback sans index (getPublicActiveTickets)'); }
           snapshot = await baseQuery.get();
           const docsSorted = snapshot.docs.sort((a, b) => {
             const ca = (a.data().createdAt as firebase.firestore.Timestamp)?.toMillis?.() || 0;

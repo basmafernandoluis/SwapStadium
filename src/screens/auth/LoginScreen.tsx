@@ -16,7 +16,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalToast } from '../../contexts/ToastContext';
-import { config } from '../../config';
 
 const LoginScreen = () => {
   const [email, setEmail] = useState('');
@@ -139,37 +138,7 @@ const LoginScreen = () => {
             </Text>
           </TouchableOpacity>
 
-          {/* Liens de test - visibles seulement en mode développement */}
-          {config.isDevelopment && (
-            <>
-              <TouchableOpacity
-                style={styles.linkButton}
-                onPress={() => navigation.navigate('NavigationTest' as never)}
-              >
-                <Text style={[styles.linkText, { color: '#4CAF50' }]}>
-                  🧪 Test Navigation & Auth
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.linkButton}
-                onPress={() => navigation.navigate('FirebaseTest' as never)}
-              >
-                <Text style={[styles.linkText, { color: '#FF9800' }]}>
-                  🔧 Tester Firebase
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.linkButton}
-                onPress={() => navigation.navigate('AddTicketTest' as never)}
-              >
-                <Text style={[styles.linkText, { color: '#9C27B0' }]}>
-                  🎫 Test création de billets
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
+          {/* Liens de test retirés en production */}
         </View>
 
         {/* Avertissements de sécurité */}

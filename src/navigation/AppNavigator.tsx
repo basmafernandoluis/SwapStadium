@@ -12,7 +12,7 @@ import HomeScreen from '../screens/HomeScreen';
 import PublicTicketsScreen from '../screens/tickets/PublicTicketsScreen';
 import AddTicketScreen from '../screens/tickets/AddTicketScreen';
 import MyTicketsScreen from '../screens/tickets/MyTicketsScreen';
-import TicketDetailsScreen from '../screens/tickets/TicketDetailsScreen';
+import TicketDetailsScreenV2 from '../screens/tickets/TicketDetailsScreenV2';
 import ExchangesScreen from '../screens/exchange/ExchangesScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
@@ -140,6 +140,7 @@ const TabNavigator = () => {
 
 const MainStack = () => {
   const { t } = useTranslation();
+  // Wrapper de debug retiré; on pointe directement vers l'écran V2
   
   return (
     <Stack.Navigator>
@@ -155,7 +156,7 @@ const MainStack = () => {
       />
       <Stack.Screen 
         name="TicketDetails" 
-        component={TicketDetailsScreen}
+        component={TicketDetailsScreenV2}
         options={{ headerTitle: () => <Text style={{fontSize:16,fontWeight:'600'}}>{t('tickets.ticketDetails')}</Text> }}
       />
       {/* <Stack.Screen 
