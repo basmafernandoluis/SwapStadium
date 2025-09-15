@@ -1,18 +1,19 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, ScrollView, SectionList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ExchangeService, ExchangeRequest } from '../../services/exchangeService';
 import { AuthService } from '../../services/authService';
 import { TicketService, Ticket } from '../../services/ticketService';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
+import { firestore } from '../../services/firebase';
 
 interface DecoratedExchange extends ExchangeRequest { fromTitle?: string; toTitle?: string; selectedFromTitle?: string; }
 
 const ExchangesScreen: React.FC = () => {
   const { user } = useAuth();
   const myUid = (user as any)?.uid || (user as any)?.id || AuthService.getCurrentUser()?.uid || null;
-  const { showError } = useGlobalToast();
+  const { showError, showSuccess } = useGlobalToast();
   const [incoming, setIncoming] = useState<DecoratedExchange[]>([]);
   const [outgoing, setOutgoing] = useState<DecoratedExchange[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +24,9 @@ const ExchangesScreen: React.FC = () => {
   const [selectedFromId, setSelectedFromId] = useState<string | null>(null);
   const incomingRef = useRef<DecoratedExchange[]>([]);
   const outgoingRef = useRef<DecoratedExchange[]>([]);
+  const rawCounterpartsRef = useRef<Record<string, { email?: string; phone?: string; whatsapp?: string }>>({});
+  const rawStatusRef = useRef<Record<string, 'loading'|'loaded'|'error'>>({});
+  const [rawVersion, setRawVersion] = useState(0);
 
   // Simple cache pour éviter des fetchs répétés et réduire la latence
   const titleCacheRef = useRef<Record<string, string>>({});
@@ -124,6 +128,40 @@ const ExchangesScreen: React.FC = () => {
     return () => { unsubIn(); unsubOut(); clearTimeout(timer); };
   }, [user, recomputeAndDecorate]);
 
+  // Fetch raw counterpart contacts for completed items to power quick actions
+  useEffect(() => {
+    const my = stableUidRef.current || myUid;
+    if (!my) return;
+    const all = [...incomingRef.current, ...outgoingRef.current];
+    const completed = all.filter(r => r.status === 'completed');
+    const uids = Array.from(new Set(completed.map(r => (r.fromUserId === my ? r.toUserId : r.fromUserId))));
+    let cancelled = false;
+    (async () => {
+      try {
+        const toFetch = uids.filter(uid => rawStatusRef.current[uid] !== 'loaded');
+        if (!toFetch.length) return;
+        // Mark loading
+        toFetch.forEach(uid => { rawStatusRef.current[uid] = 'loading'; });
+        setRawVersion(v => v + 1);
+        const results = await Promise.all(toFetch.map(async uid => {
+          try { const s = await firestore.collection('users').doc(uid).get(); return { uid, data: s.exists ? (s.data() as any) : {} }; } catch { return { uid, data: {} }; }
+        }));
+        const next: Record<string, { email?: string; phone?: string; whatsapp?: string }> = { ...rawCounterpartsRef.current };
+        for (const r of results) {
+          const d = r.data || {};
+          next[r.uid] = {
+            email: d.email || undefined,
+            phone: d.phone || undefined,
+            whatsapp: d.whatsapp || undefined,
+          };
+          rawStatusRef.current[r.uid] = 'loaded';
+        }
+        if (!cancelled) { rawCounterpartsRef.current = next; setRawVersion(v => v + 1); }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [incoming, outgoing]);
+
   const onRefresh = async () => { 
     // Dans le mode temps réel, on force simplement un redecorate manuel (snapshots déjà actifs)
     setRefreshing(true); 
@@ -139,6 +177,11 @@ const ExchangesScreen: React.FC = () => {
       else if (action === 'reject') res = await ExchangeService.reject(id);
       else res = await ExchangeService.cancel(id);
       if (!res.success) showError(res.error || 'Action échouée');
+      // Afficher un toast si l'acceptation a entraîné l'annulation d'autres demandes
+      if (res.success && typeof (res as any).cancelledCount === 'number' && (res as any).cancelledCount > 0) {
+        const n = (res as any).cancelledCount;
+        showSuccess(n > 1 ? `${n} autres demandes ont été annulées` : `1 autre demande a été annulée`);
+      }
       // Les snapshots vont mettre à jour, mais on force une recomposition immédiate pour éviter un clignotement
       await recomputeAndDecorate();
     } catch (e:any){
@@ -166,7 +209,14 @@ const ExchangesScreen: React.FC = () => {
     if (!selectingFor || !selectedFromId) return;
     try {
       const res = await ExchangeService.acceptWithSelection(selectingFor.id!, selectedFromId);
-      if (!res.success) showError(res.error || 'Acceptation échouée');
+      if (!res.success) {
+        showError(res.error || 'Acceptation échouée');
+      } else {
+        if (typeof (res as any).cancelledCount === 'number' && (res as any).cancelledCount > 0) {
+          const n = (res as any).cancelledCount;
+          showSuccess(n > 1 ? `${n} autres demandes ont été annulées` : `1 autre demande a été annulée`);
+        }
+      }
       setSelectVisible(false);
       setSelectingFor(null);
       setSelectedFromId(null);
@@ -176,9 +226,35 @@ const ExchangesScreen: React.FC = () => {
     }
   };
 
+  // Helpers quick actions (best-effort based on masked; works if phone/whatsapp not fully masked)
+  const openEmail = async (emailMasked?: string) => {
+    if (!emailMasked) return;
+    // If masked, attempt to open anyway; users can edit address
+    try { await (await import('react-native')).Linking.openURL(`mailto:${emailMasked}`); } catch {}
+  };
+  const openCall = async (masked?: string) => {
+    if (!masked) return;
+    const number = masked.replace(/[^+\d]/g, '');
+    if (!number) return;
+    try { await (await import('react-native')).Linking.openURL(`tel:${number}`); } catch {}
+  };
+  const openWhatsApp = async (masked?: string) => {
+    if (!masked) return;
+    const number = masked.replace(/[^+\d]/g, '');
+    if (!number) return;
+    try {
+      const { Linking } = await import('react-native');
+      const can = await Linking.canOpenURL('whatsapp://send');
+      if (can) await Linking.openURL(`whatsapp://send?phone=${number}`); else await Linking.openURL(`https://wa.me/${number}`);
+    } catch {}
+  };
+
   const renderReq = ({ item }: { item: DecoratedExchange }) => {
     const isIncoming = !!myUid && item.toUserId === myUid;
     const isOutgoing = !!myUid && item.fromUserId === myUid;
+  const counterpartUid = myUid ? (item.fromUserId === myUid ? item.toUserId : item.fromUserId) : null;
+  const raw = counterpartUid ? rawCounterpartsRef.current[counterpartUid] : undefined;
+  const isRawLoading = counterpartUid ? rawStatusRef.current[counterpartUid] === 'loading' : false;
     return (
       <View style={styles.reqCard}>
         <View style={styles.rowBetween}>
@@ -253,6 +329,7 @@ const ExchangesScreen: React.FC = () => {
                     </View>
                   )}
                   <Text style={styles.confirmHint}>L'échange sera finalisé automatiquement lorsque les deux auront confirmé.</Text>
+                  <Text style={styles.confirmHint}>Après finalisation, vos coordonnées seront visibles l'un à l'autre.</Text>
                 </>
               );
             })()}
@@ -270,28 +347,27 @@ const ExchangesScreen: React.FC = () => {
               if (!counterpart) return null;
               return (
                 <View style={{marginTop:6, backgroundColor:'#e6fffb', borderRadius:8, padding:10, borderWidth:1, borderColor:'#b2f5ea'}}>
-                  <Text style={[styles.confirmTitle, {color:'#0f766e', marginBottom:6}]}>Coordonnées (masquées) de l'autre partie</Text>
-                  {counterpart.emailMasked && (
-                    <View style={styles.confirmRow}>
-                      <Ionicons name="mail" size={14} color="#0f766e" />
-                      <Text style={styles.confirmText}>{counterpart.emailMasked}</Text>
-                    </View>
-                  )}
-                  {counterpart.phoneMasked && (
-                    <View style={styles.confirmRow}>
-                      <Ionicons name="call" size={14} color="#0f766e" />
-                      <Text style={styles.confirmText}>{counterpart.phoneMasked}</Text>
-                    </View>
-                  )}
-                  {counterpart.whatsappMasked && (
-                    <View style={styles.confirmRow}>
-                      <Ionicons name="logo-whatsapp" size={14} color="#0f766e" />
-                      <Text style={styles.confirmText}>{counterpart.whatsappMasked}</Text>
-                    </View>
-                  )}
-                  {!counterpart.emailMasked && !counterpart.phoneMasked && !counterpart.whatsappMasked && (
-                    <Text style={styles.confirmHint}>Aucune coordonnée fournie pour le moment.</Text>
-                  )}
+                  {/* Quick actions only for a cleaner UI */}
+                  <View style={{flexDirection:'row', gap: 10, marginTop: 8, flexWrap:'wrap'}}>
+                    {(raw?.email || (counterpart.emailMasked && isRawLoading)) && (
+                      <TouchableOpacity disabled={!raw?.email} onPress={() => raw?.email && openEmail(raw.email)} style={[styles.qBtn, {backgroundColor:'#1e3a8a', opacity: raw?.email ? 1 : 0.65}]}> 
+                        <Ionicons name="mail" size={14} color="#fff" />
+                        {raw?.email ? <Text style={styles.qBtnText}>Email</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
+                      </TouchableOpacity>
+                    )}
+                    {(raw?.phone || raw?.whatsapp || counterpart.phoneMasked || counterpart.whatsappMasked) && (
+                      <TouchableOpacity disabled={!raw?.phone && !raw?.whatsapp} onPress={() => (raw?.phone || raw?.whatsapp) && openCall(raw?.phone || raw?.whatsapp)} style={[styles.qBtn, {backgroundColor:'#064e3b', opacity: (raw?.phone || raw?.whatsapp) ? 1 : 0.65}]}> 
+                        <Ionicons name="call" size={14} color="#fff" />
+                        {(raw?.phone || raw?.whatsapp) ? <Text style={styles.qBtnText}>Appeler</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
+                      </TouchableOpacity>
+                    )}
+                    {(raw?.whatsapp || raw?.phone || counterpart.whatsappMasked || counterpart.phoneMasked) && (
+                      <TouchableOpacity disabled={!raw?.whatsapp && !raw?.phone} onPress={() => (raw?.whatsapp || raw?.phone) && openWhatsApp(raw?.whatsapp || raw?.phone)} style={[styles.qBtn, {backgroundColor:'#065f46', opacity: (raw?.whatsapp || raw?.phone) ? 1 : 0.65}]}> 
+                        <Ionicons name="logo-whatsapp" size={14} color="#fff" />
+                        {(raw?.whatsapp || raw?.phone) ? <Text style={styles.qBtnText}>WhatsApp</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
               );
             })()}
@@ -307,26 +383,35 @@ const ExchangesScreen: React.FC = () => {
     <View style={styles.center}> <ActivityIndicator size="large" color="#2196F3" /> <Text style={styles.loading}>Chargement échanges...</Text></View>
   );
 
+  const sections = [
+    { key: 'incoming', data: incoming },
+    { key: 'outgoing', data: outgoing },
+  ];
+
   return (
     <View style={{flex:1}}>
-      <FlatList
-        ListHeaderComponent={
-          <View>
-            <Text style={styles.sectionTitle}>Entrantes ({incoming.length})</Text>
-            {incoming.length===0 && <Text style={styles.empty}>Aucune demande entrante</Text>}
-          </View>
-        }
-        data={[...incoming, ...outgoing.map(r=> ({...r, _out:true}))]}
+      <SectionList
+        sections={sections as any}
         keyExtractor={(item)=> item.id!}
         renderItem={renderReq}
-        ListFooterComponent={
-          <View style={{marginTop:12}}>
-            <Text style={styles.sectionTitle}>Sortantes ({outgoing.length})</Text>
-            {outgoing.length===0 && <Text style={styles.empty}>Aucune demande sortante</Text>}
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHeader}>
+            <Ionicons
+              name={section.key === 'incoming' ? 'arrow-down-circle' : 'arrow-up-circle'}
+              size={18}
+              color={section.key === 'incoming' ? '#2563eb' : '#0ea5e9'}
+              style={{marginRight:8}}
+            />
+            <Text style={{fontSize:14,fontWeight:'700',color:'#333', marginRight:8}}>
+              {section.key === 'incoming' ? 'Entrantes' : 'Sortantes'}
+            </Text>
+            <View style={styles.countBadge}><Text style={styles.countBadgeText}>{section.data.length}</Text></View>
           </View>
-        }
+        )}
+        ListEmptyComponent={<Text style={styles.empty}>Aucune demande</Text>}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={styles.list}
+        stickySectionHeadersEnabled={false}
       />
       {/* Modal de sélection du billet du demandeur */}
       <Modal visible={selectVisible} animationType="slide" transparent onRequestClose={()=>setSelectVisible(false)}>
@@ -365,6 +450,9 @@ const styles = StyleSheet.create({
   loading:{marginTop:8,color:'#555'},
   list:{padding:16},
   sectionTitle:{fontSize:18,fontWeight:'700',marginVertical:12,color:'#333'},
+  sectionHeader:{flexDirection:'row',alignItems:'center',marginTop:12,marginBottom:6},
+  countBadge:{backgroundColor:'#e5e7eb',borderRadius:10,paddingHorizontal:8,paddingVertical:2},
+  countBadgeText:{fontSize:12,color:'#111',fontWeight:'700'},
   empty:{fontSize:14,color:'#777',marginBottom:12},
   reqCard:{backgroundColor:'white',padding:14,borderRadius:10,marginBottom:12,shadowColor:'#000',shadowOpacity:0.06,shadowOffset:{width:0,height:2},shadowRadius:4,elevation:2},
   rowBetween:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start'},
@@ -383,6 +471,8 @@ const styles = StyleSheet.create({
   ,confirmText:{fontSize:12,color:'#334155'}
   ,confirmTextDone:{color:'#065f46',fontWeight:'700'}
   ,confirmHint:{marginTop:6,fontSize:11,color:'#475569'}
+  ,qBtn:{flexDirection:'row',alignItems:'center',paddingVertical:8,paddingHorizontal:12,borderRadius:8}
+  ,qBtnText:{color:'#fff',fontSize:12,fontWeight:'700',marginLeft:6}
 });
 
 export default ExchangesScreen;

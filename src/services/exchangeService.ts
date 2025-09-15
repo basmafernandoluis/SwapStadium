@@ -34,6 +34,7 @@ export interface ExchangeRequestResult {
 	request?: ExchangeRequest;
 	requests?: ExchangeRequest[];
 	error?: string;
+	cancelledCount?: number;
 }
 
 export class ExchangeService {
@@ -403,6 +404,14 @@ export class ExchangeService {
 				if (data.toUserId !== currentUser.uid) throw new Error('Non autorisé');
 				if (data.status !== 'pending') throw new Error('Statut invalide');
 
+				// Exclusivité: s'appuyer sur un verrou au niveau du billet cible
+				const toTicketRef = firestore.collection('tickets').doc(data.toTicketId);
+				const toTicketSnap = await tx.get(toTicketRef);
+				const toTicketData: any = toTicketSnap.exists ? toTicketSnap.data() : {};
+				if (toTicketData.lockedByExchangeId && toTicketData.lockedByExchangeId !== reqSnap.id) {
+					throw new Error('Une autre demande a déjà été acceptée pour ce billet');
+				}
+
 				// Charger les profils pour masquage contact
 				const fromUserRef = firestore.collection('users').doc(data.fromUserId);
 				const toUserRef = firestore.collection('users').doc(data.toUserId);
@@ -438,10 +447,40 @@ export class ExchangeService {
 					fromContactShared: !!fromMasked,
 					toContactShared: !!toMasked,
 				});
+
+				// Verrouiller le billet cible pour empêcher d'autres acceptations concurrentes
+				tx.update(toTicketRef, {
+					lockedByExchangeId: reqSnap.id,
+					lockedAt: firebase.firestore.Timestamp.fromDate(new Date()),
+				});
 				return { id: reqSnap.id, ...data, status: 'accepted' };
 			});
 
-			return { success: true, request: this.mapRaw(result) };
+			// Après validation de l'acceptation, annuler hors transaction les autres demandes en attente
+			let cancelledCount = 0;
+			try {
+				const target = result.toTicketId;
+				if (target) {
+					const snap = await firestore.collection(this.COLLECTION)
+						.where('toTicketId', '==', target)
+						.get();
+					const batch = firestore.batch();
+					const nowTs = firebase.firestore.Timestamp.fromDate(new Date());
+					snap.docs.forEach(d => {
+						if (d.id === (result as any).id) return;
+						const st = ((d.data() as any).status || '').toLowerCase();
+						if (st === 'pending') {
+							batch.update(d.ref, { status: 'cancelled', updatedAt: nowTs });
+							cancelledCount += 1;
+						}
+					});
+					if (cancelledCount > 0) await batch.commit();
+				}
+			} catch (e) {
+				console.warn('⚠️ ExchangeService.accept - échec annulation autres demandes:', e);
+			}
+
+			return { success: true, request: this.mapRaw(result), cancelledCount };
 		} catch (error) {
 			console.error('❌ ExchangeService - Erreur acceptation:', error);
 			return { success: false, error: (error as any)?.message || 'Erreur acceptation' };
@@ -461,6 +500,13 @@ export class ExchangeService {
 				const data: any = reqSnap.data();
 				if (data.toUserId !== currentUser.uid) throw new Error('Non autorisé');
 				if (data.status !== 'pending') throw new Error('Statut invalide');
+				// Exclusivité: s'appuyer sur un verrou au niveau du billet cible
+				const toTicketRef = firestore.collection('tickets').doc(data.toTicketId);
+				const toTicketSnap = await tx.get(toTicketRef);
+				const toTicketData: any = toTicketSnap.exists ? toTicketSnap.data() : {};
+				if (toTicketData.lockedByExchangeId && toTicketData.lockedByExchangeId !== reqSnap.id) {
+					throw new Error('Une autre demande a déjà été acceptée pour ce billet');
+				}
 
 				// Valider que le ticket sélectionné appartient bien au demandeur et est actif
 				const fromTicketRef = firestore.collection('tickets').doc(selectedFromTicketId);
@@ -504,10 +550,41 @@ export class ExchangeService {
 					fromContactShared: !!fromMasked,
 					toContactShared: !!toMasked,
 				});
+
+				// Verrouiller le billet cible
+				tx.update(toTicketRef, {
+					lockedByExchangeId: reqSnap.id,
+					lockedAt: firebase.firestore.Timestamp.fromDate(new Date()),
+				});
+
 				return { id: reqSnap.id, ...data, status: 'accepted', selectedFromTicketId };
 			});
 
-			return { success: true, request: this.mapRaw(result) };
+			// Après validation, annuler hors transaction les autres demandes en attente
+			let cancelledCount = 0;
+			try {
+				const target = result.toTicketId;
+				if (target) {
+					const snap = await firestore.collection(this.COLLECTION)
+						.where('toTicketId', '==', target)
+						.get();
+					const batch = firestore.batch();
+					const nowTs = firebase.firestore.Timestamp.fromDate(new Date());
+					snap.docs.forEach(d => {
+						if (d.id === (result as any).id) return;
+						const st = ((d.data() as any).status || '').toLowerCase();
+						if (st === 'pending') {
+							batch.update(d.ref, { status: 'cancelled', updatedAt: nowTs });
+							cancelledCount += 1;
+						}
+					});
+					if (cancelledCount > 0) await batch.commit();
+				}
+			} catch (e) {
+				console.warn('⚠️ ExchangeService.acceptWithSelection - échec annulation autres demandes:', e);
+			}
+
+			return { success: true, request: this.mapRaw(result), cancelledCount };
 		} catch (error) {
 			console.error('❌ ExchangeService - Erreur acceptation avec sélection:', error);
 			return { success: false, error: (error as any)?.message || 'Erreur acceptation' };
@@ -635,7 +712,23 @@ export class ExchangeService {
 				} else {
 					return { success: false, error: 'Statut non modifiable' };
 				}
-			await reqRef.update({ status, updatedAt: firebase.firestore.Timestamp.fromDate(new Date()) });
+				// Si on annule une demande acceptée par le demandeur, on libère le verrou du billet cible
+				if (currentStatus === 'accepted' && status === 'cancelled' && isFrom && data.toTicketId) {
+					await firestore.runTransaction(async (tx) => {
+						const toTicketRef = firestore.collection('tickets').doc(data.toTicketId);
+						const toTicketSnap = await tx.get(toTicketRef);
+						if (toTicketSnap.exists) {
+							const td: any = toTicketSnap.data();
+							if (td.lockedByExchangeId === requestId) {
+								tx.update(toTicketRef, { lockedByExchangeId: firebase.firestore.FieldValue.delete(), lockedAt: firebase.firestore.FieldValue.delete() });
+							}
+						}
+						// Mettre à jour la demande après avoir géré le lock
+						tx.update(reqRef, { status, updatedAt: firebase.firestore.Timestamp.fromDate(new Date()) });
+					});
+				} else {
+					await reqRef.update({ status, updatedAt: firebase.firestore.Timestamp.fromDate(new Date()) });
+				}
 			return { success: true, request: this.mapDoc(await reqRef.get()) };
 		} catch (error) {
 			console.error('❌ ExchangeService - Erreur update statut:', error);
