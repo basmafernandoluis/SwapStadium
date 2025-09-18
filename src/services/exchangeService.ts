@@ -227,17 +227,52 @@ export class ExchangeService {
 			const currentUser = AuthService.getCurrentUser();
 			if (!currentUser) return { success: false, error: 'Utilisateur non connecté' };
 			// On cherche une demande dans un statut non terminal
-			const snapshot = await firestore.collection(this.COLLECTION)
-				.where('fromTicketId', '==', fromTicketId)
-				.where('toTicketId', '==', toTicketId)
-				.get();
-			const active = snapshot.docs
-				.map(d => this.mapDoc(d))
-				.find(r => ['pending','accepted'].includes(r.status));
+			console.log('[DEBUG][findOpenRequest] start', { fromTicketId, toTicketId, uid: currentUser.uid });
+			// Stratégie: effectuer deux requêtes ciblées avec filtres de rôle pour satisfaire les règles (participant()) même si résultat vide.
+			// 1) Cas où l'utilisateur est le demandeur (fromUser)
+			let active: ExchangeRequest | undefined;
+			try {
+				const snapFrom = await firestore.collection(this.COLLECTION)
+					.where('fromTicketId', '==', fromTicketId)
+					.where('toTicketId', '==', toTicketId)
+					.where('fromUserId', '==', currentUser.uid)
+					.get();
+				active = snapFrom.docs
+					.map(d => this.mapDoc(d))
+					.find(r => ['pending','accepted'].includes(r.status));
+				console.log('[DEBUG][findOpenRequest] snapFrom size', snapFrom.size);
+			} catch(e) {
+				console.error('[DEBUG][findOpenRequest] query-from error', e);
+				if ((e as any)?.code === 'permission-denied') {
+					console.error('[DEBUG][findOpenRequest] permission-denied (fromUser branch)');
+				}
+			}
+			if (!active) {
+				// 2) Cas où l'utilisateur est le destinataire (toUser)
+				try {
+					const snapTo = await firestore.collection(this.COLLECTION)
+						.where('fromTicketId', '==', fromTicketId)
+						.where('toTicketId', '==', toTicketId)
+						.where('toUserId', '==', currentUser.uid)
+						.get();
+					active = snapTo.docs
+						.map(d => this.mapDoc(d))
+						.find(r => ['pending','accepted'].includes(r.status));
+					console.log('[DEBUG][findOpenRequest] snapTo size', snapTo.size);
+				} catch(e2) {
+					console.error('[DEBUG][findOpenRequest] query-to error', e2);
+					if ((e2 as any)?.code === 'permission-denied') {
+						console.error('[DEBUG][findOpenRequest] permission-denied (toUser branch)');
+					}
+				}
+			}
 			if (active) return { success: true, request: active };
 			return { success: false, error: 'Aucune demande active' };
 		} catch (e) {
 			console.error('❌ ExchangeService - Erreur findOpenRequest:', e);
+			if ((e as any)?.code === 'permission-denied') {
+				console.error('[DEBUG][findOpenRequest] permission-denied details', { fromTicketId, toTicketId });
+			}
 			return { success: false, error: 'Erreur recherche demande' };
 		}
 	}
@@ -247,6 +282,7 @@ export class ExchangeService {
 		try {
 			const currentUser = AuthService.getCurrentUser();
 			if (!currentUser) return { success: false, error: 'Utilisateur non connecté' };
+			console.log('[DEBUG][createRequest] start', { fromTicketId, toTicketId, uid: currentUser.uid, hasMessage: !!message });
 
 			if (fromTicketId === toTicketId) {
 				return { success: false, error: 'Billets identiques' };
@@ -274,11 +310,22 @@ export class ExchangeService {
 			}
 
 			// Vérifier l'existence d'une demande en attente identique
-			const existing = await firestore.collection(this.COLLECTION)
-				.where('fromTicketId', '==', fromTicketId)
-				.where('toTicketId', '==', toTicketId)
-				.where('status', '==', 'pending')
-				.get();
+			let existing; 
+			try {
+				existing = await firestore.collection(this.COLLECTION)
+					.where('fromTicketId', '==', fromTicketId)
+					.where('toTicketId', '==', toTicketId)
+					.where('fromUserId', '==', currentUser.uid)
+					.where('status', '==', 'pending')
+					.get();
+				console.log('[DEBUG][createRequest] existing pending count', existing.size);
+			} catch (qe) {
+				console.error('[DEBUG][createRequest] query existing failed', qe);
+				if ((qe as any)?.code === 'permission-denied') {
+					return { success: false, error: 'Permissions insuffisantes (lecture demandes existantes)' };
+				}
+				throw qe;
+			}
 			if (!existing.empty) {
 				return { success: false, error: 'Une demande déjà en attente entre ces tickets' };
 			}
@@ -323,7 +370,17 @@ export class ExchangeService {
 				updatedAt: firebase.firestore.Timestamp.fromDate(request.updatedAt),
 			};
 
-			const docRef = await firestore.collection(this.COLLECTION).add(dataForFirestore);
+			let docRef: firebase.firestore.DocumentReference | null = null;
+			try {
+				docRef = await firestore.collection(this.COLLECTION).add(dataForFirestore);
+				console.log('[DEBUG][createRequest] created doc', { id: docRef.id });
+			} catch (we) {
+				console.error('[DEBUG][createRequest] write failed', we);
+				if ((we as any)?.code === 'permission-denied') {
+					return { success: false, error: 'Permissions insuffisantes (création demande)' };
+				}
+				throw we;
+			}
 			return { success: true, request: { ...request, id: docRef.id } };
 		} catch (error) {
 			console.error('❌ ExchangeService - Erreur création demande:', error);
@@ -474,6 +531,7 @@ export class ExchangeService {
 					const snap = await firestore.collection(this.COLLECTION)
 						.where('toTicketId', '==', target)
 						.get();
+					console.log('[DEBUG][accept] cancellation scan count', snap.size);
 					const batch = firestore.batch();
 					const nowTs = firebase.firestore.Timestamp.fromDate(new Date());
 					snap.docs.forEach(d => {
@@ -578,6 +636,7 @@ export class ExchangeService {
 					const snap = await firestore.collection(this.COLLECTION)
 						.where('toTicketId', '==', target)
 						.get();
+					console.log('[DEBUG][acceptWithSelection] cancellation scan count', snap.size);
 					const batch = firestore.batch();
 					const nowTs = firebase.firestore.Timestamp.fromDate(new Date());
 					snap.docs.forEach(d => {
@@ -627,27 +686,29 @@ export class ExchangeService {
 						}
 						const nowTs = firebase.firestore.Timestamp.fromDate(new Date());
 
-									// Ancienne sémantique: on finalisait directement. Désormais, on considère cela comme une confirmation unique.
-									const isFrom = data.fromUserId === currentUser.uid;
-									const newFlags = {
-										fromCompletedConfirmed: !!(isFrom ? true : data.fromCompletedConfirmed),
-										toCompletedConfirmed: !!(isFrom ? data.toCompletedConfirmed : true)
-									};
-									// Appliquer le flag de confirmation de l'utilisateur courant
-									tx.update(reqRef, { ...newFlags, updatedAt: nowTs });
-
-									// Si les deux ont confirmé, on passe en completed et on met à jour les deux billets
-									if (newFlags.fromCompletedConfirmed && newFlags.toCompletedConfirmed) {
-										tx.update(reqRef, { status: 'completed', updatedAt: nowTs });
-										const effectiveFromId = data.selectedFromTicketId || data.fromTicketId;
-										const fromTicketRef = firestore.collection('tickets').doc(effectiveFromId);
-										const toTicketRef = firestore.collection('tickets').doc(data.toTicketId);
-										tx.update(fromTicketRef, { status: 'completed', updatedAt: nowTs });
-										tx.update(toTicketRef, { status: 'completed', updatedAt: nowTs });
-										return { id: snap.id, ...data, status: 'completed', updatedAt: nowTs, ...newFlags };
-									}
-
-									return { id: snap.id, ...data, updatedAt: nowTs, ...newFlags };
+						// Confirmation progressive: un seul côté peut confirmer en premier
+						const isFrom = data.fromUserId === currentUser.uid;
+						const alreadyFrom = !!data.fromCompletedConfirmed;
+						const alreadyTo = !!data.toCompletedConfirmed;
+						const newFlags = {
+							fromCompletedConfirmed: alreadyFrom || isFrom,
+							toCompletedConfirmed:   alreadyTo || !isFrom,
+						};
+						// Mettre à jour seulement si changement
+						if (newFlags.fromCompletedConfirmed !== alreadyFrom || newFlags.toCompletedConfirmed !== alreadyTo) {
+							tx.update(reqRef, { ...newFlags, updatedAt: nowTs });
+						}
+						// Si après cette confirmation les deux sont OK -> finaliser
+						if (newFlags.fromCompletedConfirmed && newFlags.toCompletedConfirmed && data.status === 'accepted') {
+							const effectiveFromId = data.selectedFromTicketId || data.fromTicketId;
+							const fromTicketRef = firestore.collection('tickets').doc(effectiveFromId);
+							const toTicketRef = firestore.collection('tickets').doc(data.toTicketId);
+							tx.update(reqRef, { status: 'completed', updatedAt: nowTs });
+							tx.update(fromTicketRef, { status: 'completed', updatedAt: nowTs });
+							tx.update(toTicketRef, { status: 'completed', updatedAt: nowTs });
+							return { id: snap.id, ...data, status: 'completed', updatedAt: nowTs, ...newFlags };
+						}
+						return { id: snap.id, ...data, updatedAt: nowTs, ...newFlags };
 					});
 
 								return { success: true, request: this.mapRaw(result) };
@@ -667,20 +728,22 @@ export class ExchangeService {
 							const snap = await tx.get(reqRef);
 							if (!snap.exists) throw new Error('Demande introuvable');
 							const data: any = snap.data();
-							if (!['accepted'].includes((data.status || '').toLowerCase())) {
-								// Si déjà completed, on est idempotent
-								if ((data.status || '').toLowerCase() === 'completed') return { id: snap.id, ...data };
+							const statusLower = (data.status || '').toLowerCase();
+							if (!(statusLower === 'accepted' || statusLower === 'completed')) {
 								throw new Error('Statut invalide');
 							}
 							const nowTs = firebase.firestore.Timestamp.fromDate(new Date());
 							const isFrom = data.fromUserId === currentUser.uid;
+							const alreadyFrom = !!data.fromCompletedConfirmed;
+							const alreadyTo = !!data.toCompletedConfirmed;
 							const flags = {
-								fromCompletedConfirmed: !!(isFrom ? true : data.fromCompletedConfirmed),
-								toCompletedConfirmed:   !!(isFrom ? data.toCompletedConfirmed : true),
+								fromCompletedConfirmed: alreadyFrom || isFrom,
+								toCompletedConfirmed:   alreadyTo || !isFrom,
 							};
-							tx.update(reqRef, { ...flags, updatedAt: nowTs });
-							if (flags.fromCompletedConfirmed && flags.toCompletedConfirmed) {
-								// Finaliser
+							if (flags.fromCompletedConfirmed !== alreadyFrom || flags.toCompletedConfirmed !== alreadyTo) {
+								tx.update(reqRef, { ...flags, updatedAt: nowTs });
+							}
+							if (flags.fromCompletedConfirmed && flags.toCompletedConfirmed && statusLower === 'accepted') {
 								const effectiveFromId = data.selectedFromTicketId || data.fromTicketId;
 								const fromTicketRef = firestore.collection('tickets').doc(effectiveFromId);
 								const toTicketRef = firestore.collection('tickets').doc(data.toTicketId);

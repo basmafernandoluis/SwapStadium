@@ -140,16 +140,41 @@ const ExchangesScreen: React.FC = () => {
     const all = [...incomingRef.current, ...outgoingRef.current];
     const completed = all.filter(r => r.status === 'completed');
     const uids = Array.from(new Set(completed.map(r => (r.fromUserId === my ? r.toUserId : r.fromUserId))));
+    
+    console.log(`[DEBUG][ExchangesScreen] Contact loading check:`, {
+      totalExchanges: all.length,
+      completedExchanges: completed.length,
+      uidsToFetch: uids
+    });
+    
     let cancelled = false;
     (async () => {
       try {
         const toFetch = uids.filter(uid => rawStatusRef.current[uid] !== 'loaded');
-        if (!toFetch.length) return;
+        if (!toFetch.length) {
+          console.log(`[DEBUG][ExchangesScreen] All contacts already loaded`);
+          return;
+        }
+        
+        console.log(`[DEBUG][ExchangesScreen] Fetching contacts for UIDs:`, toFetch);
+        
         // Mark loading
         toFetch.forEach(uid => { rawStatusRef.current[uid] = 'loading'; });
         setRawVersion(v => v + 1);
         const results = await Promise.all(toFetch.map(async uid => {
-          try { const s = await firestore.collection('users').doc(uid).get(); return { uid, data: s.exists ? (s.data() as any) : {} }; } catch { return { uid, data: {} }; }
+          try { 
+            const s = await firestore.collection('users').doc(uid).get(); 
+            const data = s.exists ? (s.data() as any) : {};
+            console.log(`[DEBUG][ExchangesScreen] Fetched contact for ${uid}:`, {
+              email: data.email,
+              phone: data.phone,
+              whatsapp: data.whatsapp
+            });
+            return { uid, data }; 
+          } catch (e) { 
+            console.error(`[DEBUG][ExchangesScreen] Error fetching contact for ${uid}:`, e);
+            return { uid, data: {} }; 
+          }
         }));
         const next: Record<string, { email?: string; phone?: string; whatsapp?: string }> = { ...rawCounterpartsRef.current };
         for (const r of results) {
@@ -161,8 +186,14 @@ const ExchangesScreen: React.FC = () => {
           };
           rawStatusRef.current[r.uid] = 'loaded';
         }
-        if (!cancelled) { rawCounterpartsRef.current = next; setRawVersion(v => v + 1); }
-      } catch {}
+        if (!cancelled) { 
+          rawCounterpartsRef.current = next; 
+          setRawVersion(v => v + 1); 
+          console.log(`[DEBUG][ExchangesScreen] Updated contacts:`, next);
+        }
+      } catch (e) {
+        console.error(`[DEBUG][ExchangesScreen] Contact fetching error:`, e);
+      }
     })();
     return () => { cancelled = true; };
   }, [incoming, outgoing]);
@@ -187,8 +218,12 @@ const ExchangesScreen: React.FC = () => {
         const n = (res as any).cancelledCount;
         showSuccess(n > 1 ? `${n} autres demandes ont été annulées` : `1 autre demande a été annulée`);
       }
-      // Les snapshots vont mettre à jour, mais on force une recomposition immédiate pour éviter un clignotement
+      // Force la recomposition immédiate pour éviter un clignotement
       await recomputeAndDecorate();
+      // Invalidation du cache des titres pour forcer le rechargement
+      titleCacheRef.current = {};
+      // Force une nouvelle version pour déclencher le rechargement des contacts
+      setRawVersion(v => v + 1);
     } catch (e:any){
       console.error('Exchange action error', e); showError('Erreur action');
     }
@@ -243,6 +278,11 @@ const ExchangesScreen: React.FC = () => {
           const n = (res as any).cancelledCount;
           showSuccess(n > 1 ? `${n} autres demandes ont été annulées` : `1 autre demande a été annulée`);
         }
+        showSuccess('✅ Échange accepté ! Vous pouvez maintenant confirmer la finalisation.');
+        // Force la mise à jour immédiate
+        await recomputeAndDecorate();
+        titleCacheRef.current = {};
+        setRawVersion(v => v + 1);
       }
       setSelectVisible(false);
       setSelectingFor(null);
@@ -324,7 +364,35 @@ const ExchangesScreen: React.FC = () => {
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#1976D2'}]} onPress={async ()=>{
-                  try { const res = await (ExchangeService as any).confirmComplete?.(item.id!); if(!res?.success) showError(res?.error || 'Confirmation échouée'); } catch(e:any){ console.error(e); showError('Erreur confirmation'); }
+                  try { 
+                    console.log(`[DEBUG][ExchangesScreen] Confirming exchange ${item.id}`);
+                    const res = await (ExchangeService as any).confirmComplete?.(item.id!); 
+                    if(!res?.success) {
+                      showError(res?.error || 'Confirmation échouée');
+                    } else {
+                      console.log(`[DEBUG][ExchangesScreen] Confirmation result:`, res.request);
+                      // Force la mise à jour immédiate
+                      await recomputeAndDecorate();
+                      // Invalidation du cache pour forcer le rechargement
+                      titleCacheRef.current = {};
+                      setRawVersion(v => v + 1);
+                      // Message de succès si échange finalisé
+                      if (res.request?.status === 'completed') {
+                        showSuccess('🎉 Échange finalisé ! Les coordonnées sont maintenant visibles.');
+                        // Force le rechargement des contacts pour cet échange finalisé
+                        const counterpartUid = myUid === res.request.fromUserId ? res.request.toUserId : res.request.fromUserId;
+                        if (counterpartUid) {
+                          console.log(`[DEBUG][ExchangesScreen] Forcing contact reload for completed exchange`);
+                          rawStatusRef.current[counterpartUid] = 'loading'; // Force refetch
+                        }
+                      } else {
+                        showSuccess('✅ Votre confirmation a été enregistrée.');
+                      }
+                    }
+                  } catch(e:any){ 
+                    console.error(e); 
+                    showError('Erreur confirmation'); 
+                  }
                 }}>
                   <Text style={styles.smallBtnText}>Je confirme l'échange</Text>
                 </TouchableOpacity>
@@ -369,32 +437,88 @@ const ExchangesScreen: React.FC = () => {
           <View style={styles.confirmBanner}>
             <View style={styles.confirmHeader}>
               <Ionicons name="checkmark-done" size={18} color="#16a34a" />
-              <Text style={styles.confirmTitle}>Échange finalisé</Text>
+              <Text style={styles.confirmTitle}>Échange finalisé - Contacts disponibles !</Text>
             </View>
             {(() => {
               const amFrom = myUid ? (item.fromUserId === myUid) : false;
               const counterpart = amFrom ? (item.toContact || null) : (item.fromContact || null);
-              if (!counterpart) return null;
               return (
-                <View style={{marginTop:6, backgroundColor:'#e6fffb', borderRadius:8, padding:10, borderWidth:1, borderColor:'#b2f5ea'}}>
-                  {/* Quick actions only for a cleaner UI */}
+                <View style={{marginTop:6, backgroundColor:'#e6fffb', borderRadius:8, padding:12, borderWidth:1, borderColor:'#b2f5ea'}}>
+                  {/* Affichage des contacts en texte clair */}
+                  <Text style={{fontSize:14, fontWeight:'700', color:'#0c4a6e', marginBottom:8}}>📞 Coordonnées de votre partenaire :</Text>
+                  
+                  {/* Données non-masquées (priorité) */}
+                  {raw?.email && (
+                    <View style={{flexDirection:'row', alignItems:'center', marginBottom:6}}>
+                      <Ionicons name="mail" size={16} color="#1e3a8a" />
+                      <Text style={{marginLeft:8, fontSize:13, color:'#111', fontWeight:'600'}}>{raw.email}</Text>
+                    </View>
+                  )}
+                  {raw?.phone && (
+                    <View style={{flexDirection:'row', alignItems:'center', marginBottom:6}}>
+                      <Ionicons name="call" size={16} color="#064e3b" />
+                      <Text style={{marginLeft:8, fontSize:13, color:'#111', fontWeight:'600'}}>{raw.phone}</Text>
+                    </View>
+                  )}
+                  {raw?.whatsapp && raw.whatsapp !== raw?.phone && (
+                    <View style={{flexDirection:'row', alignItems:'center', marginBottom:6}}>
+                      <Ionicons name="logo-whatsapp" size={16} color="#065f46" />
+                      <Text style={{marginLeft:8, fontSize:13, color:'#111', fontWeight:'600'}}>{raw.whatsapp}</Text>
+                    </View>
+                  )}
+
+                  {/* Fallback vers données masquées si pas de données claires */}
+                  {!raw?.email && counterpart?.emailMasked && (
+                    <View style={{flexDirection:'row', alignItems:'center', marginBottom:6}}>
+                      <Ionicons name="mail" size={16} color="#9CA3AF" />
+                      <Text style={{marginLeft:8, fontSize:13, color:'#6B7280'}}>{counterpart.emailMasked} (masqué)</Text>
+                    </View>
+                  )}
+                  {!raw?.phone && !raw?.whatsapp && counterpart?.phoneMasked && (
+                    <View style={{flexDirection:'row', alignItems:'center', marginBottom:6}}>
+                      <Ionicons name="call" size={16} color="#9CA3AF" />
+                      <Text style={{marginLeft:8, fontSize:13, color:'#6B7280'}}>{counterpart.phoneMasked} (masqué)</Text>
+                    </View>
+                  )}
+
+                  {/* Messages d'état */}
+                  {isRawLoading && (
+                    <View style={{flexDirection:'row', alignItems:'center', marginBottom:6}}>
+                      <ActivityIndicator size="small" color="#2196F3" />
+                      <Text style={{marginLeft:8, fontSize:12, color:'#666'}}>Chargement des coordonnées...</Text>
+                    </View>
+                  )}
+                  {!isRawLoading && !raw?.email && !raw?.phone && !raw?.whatsapp && !counterpart?.emailMasked && !counterpart?.phoneMasked && (
+                    <View>
+                      <Text style={{fontSize:12, color:'#DC2626', fontStyle:'italic'}}>Aucune coordonnée disponible pour ce contact.</Text>
+                      <Text style={{fontSize:11, color:'#6B7280', marginTop:4}}>💡 Encouragez votre partenaire à remplir son profil pour faciliter le contact !</Text>
+                    </View>
+                  )}
+                  {!isRawLoading && raw?.email && (!raw?.phone && !raw?.whatsapp) && !counterpart?.phoneMasked && (
+                    <View>
+                      <Text style={{fontSize:12, color:'#F59E0B', fontStyle:'italic'}}>📱 Numéro de téléphone non renseigné par ce contact.</Text>
+                      <Text style={{fontSize:11, color:'#6B7280', marginTop:4}}>Vous pouvez le contacter par email en attendant.</Text>
+                    </View>
+                  )}
+
+                  {/* Boutons d'action rapides */}
                   <View style={{flexDirection:'row', gap: 10, marginTop: 8, flexWrap:'wrap'}}>
-                    {(raw?.email || (counterpart.emailMasked && isRawLoading)) && (
-                      <TouchableOpacity disabled={!raw?.email} onPress={() => raw?.email && openEmail(raw.email)} style={[styles.qBtn, {backgroundColor:'#1e3a8a', opacity: raw?.email ? 1 : 0.65}]}>
+                    {raw?.email && (
+                      <TouchableOpacity onPress={() => openEmail(raw.email)} style={[styles.qBtn, {backgroundColor:'#1e3a8a'}]}>
                         <Ionicons name="mail" size={14} color="#fff" />
-                        {raw?.email ? <Text style={styles.qBtnText}>Email</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
+                        <Text style={styles.qBtnText}>Envoyer Email</Text>
                       </TouchableOpacity>
                     )}
-                    {(raw?.phone || raw?.whatsapp || counterpart.phoneMasked || counterpart.whatsappMasked) && (
-                      <TouchableOpacity disabled={!raw?.phone && !raw?.whatsapp} onPress={() => (raw?.phone || raw?.whatsapp) && openCall(raw?.phone || raw?.whatsapp)} style={[styles.qBtn, {backgroundColor:'#064e3b', opacity: (raw?.phone || raw?.whatsapp) ? 1 : 0.65}]}>
+                    {(raw?.phone || raw?.whatsapp) && (
+                      <TouchableOpacity onPress={() => openCall(raw?.phone || raw?.whatsapp)} style={[styles.qBtn, {backgroundColor:'#064e3b'}]}>
                         <Ionicons name="call" size={14} color="#fff" />
-                        {(raw?.phone || raw?.whatsapp) ? <Text style={styles.qBtnText}>Appeler</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
+                        <Text style={styles.qBtnText}>Appeler</Text>
                       </TouchableOpacity>
                     )}
-                    {(raw?.whatsapp || raw?.phone || counterpart.whatsappMasked || counterpart.phoneMasked) && (
-                      <TouchableOpacity disabled={!raw?.whatsapp && !raw?.phone} onPress={() => (raw?.whatsapp || raw?.phone) && openWhatsApp(raw?.whatsapp || raw?.phone)} style={[styles.qBtn, {backgroundColor:'#065f46', opacity: (raw?.whatsapp || raw?.phone) ? 1 : 0.65}]}>
+                    {(raw?.whatsapp || raw?.phone) && (
+                      <TouchableOpacity onPress={() => openWhatsApp(raw?.whatsapp || raw?.phone)} style={[styles.qBtn, {backgroundColor:'#065f46'}]}>
                         <Ionicons name="logo-whatsapp" size={14} color="#fff" />
-                        {(raw?.whatsapp || raw?.phone) ? <Text style={styles.qBtnText}>WhatsApp</Text> : <ActivityIndicator size="small" color="#fff" style={{marginLeft:6}} />}
+                        <Text style={styles.qBtnText}>WhatsApp</Text>
                       </TouchableOpacity>
                     )}
                   </View>

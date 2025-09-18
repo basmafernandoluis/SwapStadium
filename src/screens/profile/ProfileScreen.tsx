@@ -165,6 +165,27 @@ const ProfileScreen = () => {
             <Ionicons name="save" size={16} color="white" />
             <Text style={styles.saveBtnText}>Enregistrer</Text>
           </TouchableOpacity>
+          
+          {/* Bouton de test pour ajouter des coordonnées de démo */}
+          <TouchableOpacity
+            style={[styles.saveBtn, {backgroundColor:'#FF9800', marginTop:8}]}
+            onPress={async ()=>{
+              if (!user?.uid) { showError('Utilisateur non connecté'); return; }
+              const testPhone = '+33123456789';
+              const testWhatsapp = '+33987654321';
+              setPhone(testPhone);
+              setWhatsapp(testWhatsapp);
+              try {
+                await AuthService.updateUserProfile(user.uid, { phone: testPhone, whatsapp: testWhatsapp });
+                showSuccess('🧪 Coordonnées de test ajoutées ! Parfait pour tester les échanges.');
+              } catch (e:any) {
+                console.error('test profile error', e); showError('Erreur test');
+              }
+            }}
+          >
+            <Ionicons name="flask" size={16} color="white" />
+            <Text style={styles.saveBtnText}>Ajouter coordonnées de test</Text>
+          </TouchableOpacity>
         </View>
         
         <ProfileItem
