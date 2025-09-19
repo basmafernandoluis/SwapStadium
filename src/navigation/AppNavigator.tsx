@@ -1,5 +1,5 @@
-import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useEffect, useRef } from 'react';
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { Text } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -74,6 +74,7 @@ const TabNavigator = () => {
   
   return (
     <Tab.Navigator
+      initialRouteName="Home"
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: keyof typeof Ionicons.glyphMap;
@@ -143,11 +144,22 @@ const MainStack = () => {
   // Wrapper de debug retiré; on pointe directement vers l'écran V2
   
   return (
-    <Stack.Navigator>
+    <Stack.Navigator initialRouteName="Main">
       <Stack.Screen 
         name="Main" 
         component={TabNavigator} 
         options={{ headerShown: false }}
+      />
+      {/* Routes d'auth pour incitations contextuelles */}
+      <Stack.Screen 
+        name="Login" 
+        component={LoginScreen}
+        options={{ headerTitle: () => <Text style={{fontSize:16,fontWeight:'600'}}>Connexion</Text> }}
+      />
+      <Stack.Screen 
+        name="Register" 
+        component={RegisterScreen}
+        options={{ headerTitle: () => <Text style={{fontSize:16,fontWeight:'600'}}>Inscription</Text> }}
       />
       <Stack.Screen 
         name="AddTicket" 
@@ -184,15 +196,27 @@ const MainStack = () => {
 };
 
 export const AppNavigator = () => {
-  const { user, loading } = useAuth();
+  const navigationRef = useRef<NavigationContainerRef<any>>(null);
+  const { loading, user } = useAuth();
+
+  // Important: toujours appeler les hooks dans le même ordre, même pendant le chargement
+  // Si l'utilisateur se déconnecte, on réinitialise vers la pile principale (onglets)
+  useEffect(() => {
+    try {
+      if (!user && navigationRef.current) {
+        navigationRef.current.reset({ index: 0, routes: [{ name: 'Main' }] });
+      }
+    } catch {}
+  }, [user]);
 
   if (loading) {
     return null; // Ou un écran de chargement
   }
 
   return (
-    <NavigationContainer>
-      {user ? <MainStack /> : <AuthStack />}
+    <NavigationContainer ref={navigationRef}>
+      {/* Toujours afficher l'application principale; l'incitation à se connecter est contextuelle */}
+      <MainStack />
     </NavigationContainer>
   );
 };

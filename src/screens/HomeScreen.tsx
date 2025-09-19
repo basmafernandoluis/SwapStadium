@@ -6,7 +6,11 @@ import {
   TouchableOpacity,
   StyleSheet,
   RefreshControl,
-  Dimensions
+  Dimensions,
+  TextInput,
+  Image,
+  StatusBar,
+  Alert
 } from 'react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,9 +27,11 @@ const HomeScreen = () => {
   const [recentTickets, setRecentTickets] = useState<ServiceTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filteredTickets, setFilteredTickets] = useState<ServiceTicket[]>([]);
   
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { t } = useTranslation();
 
   const loadRecentTickets = async () => {
@@ -34,15 +40,34 @@ const HomeScreen = () => {
       const result = await TicketService.getPublicActiveTickets({ limit: 20 });
       if (result.success && result.tickets) {
         // Filtrer uniquement les tickets avec un id défini pour correspondre à l'UI
-        setRecentTickets(result.tickets.filter(t => !!t.id).slice(0, 5) as ServiceTicket[]);
+        const tickets = result.tickets.filter(t => !!t.id).slice(0, 8) as ServiceTicket[];
+        setRecentTickets(tickets);
+        setFilteredTickets(tickets);
       } else {
         setRecentTickets([]);
+        setFilteredTickets([]);
       }
     } catch (error) {
       console.error('Erreur lors du chargement des billets récents:', error);
       setRecentTickets([]);
+      setFilteredTickets([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    if (!query.trim()) {
+      setFilteredTickets(recentTickets);
+    } else {
+      const filtered = recentTickets.filter(ticket => 
+        ticket.match.homeTeam.toLowerCase().includes(query.toLowerCase()) ||
+        ticket.match.awayTeam.toLowerCase().includes(query.toLowerCase()) ||
+        ticket.match.stadium.toLowerCase().includes(query.toLowerCase()) ||
+        ticket.match.competition.toLowerCase().includes(query.toLowerCase())
+      );
+      setFilteredTickets(filtered);
     }
   };
 
@@ -55,6 +80,10 @@ const HomeScreen = () => {
   useEffect(() => {
     loadRecentTickets();
   }, []);
+
+  useEffect(() => {
+    handleSearch(searchQuery);
+  }, [recentTickets]);
 
   const QuickActionCard = ({ icon, title, subtitle, onPress, color }: any) => (
     <TouchableOpacity style={[styles.actionCard, { borderLeftColor: color }]} onPress={onPress}>
@@ -100,107 +129,251 @@ const HomeScreen = () => {
   );
 
   return (
-    <ScrollView 
-      style={styles.container}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }
-    >
-      {/* Header de bienvenue */}
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="white" />
+      
+      {/* Header avec logo et bouton profil */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.welcomeText}>Bonjour,</Text>
-          <Text style={styles.userName}>{user?.displayName}!</Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Notifications' as never)}
-          style={styles.notificationButton}
-        >
-          <Ionicons name="notifications-outline" size={24} color="#2196F3" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Actions rapides */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Actions rapides</Text>
-        <View style={styles.actionsContainer}>
-          <QuickActionCard
-            icon="add-circle"
-            title={t('tickets.addTicket')}
-            subtitle="Publiez votre billet"
-            color="#4CAF50"
-            onPress={() => navigation.navigate('AddTicket' as never)}
-          />
-          <QuickActionCard
-            icon="search"
-            title={t('search.searchTickets')}
-            subtitle="Trouvez le billet parfait"
-            color="#2196F3"
-            onPress={() => navigation.navigate('Search' as never)}
-          />
-          <QuickActionCard
-            icon="swap-horizontal"
-            title={t('exchange.myExchanges')}
-            subtitle="Gérez vos échanges"
-            color="#FF9800"
-            // Correction: l'onglet réel est "Exchanges" (pluriel)
-            onPress={() => navigation.navigate('Exchanges' as never)}
-          />
-        </View>
-      </View>
-
-      {/* Billets récents */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Billets récents</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Search' as never)}>
-            <Text style={styles.seeAllText}>Voir tout</Text>
-          </TouchableOpacity>
+        <View style={styles.headerLeft}>
+          <View style={styles.logoContainer}>
+            <Ionicons name="football" size={32} color="#2196F3" />
+            <Text style={styles.logoText}>SwapStadium</Text>
+          </View>
         </View>
         
-        {loading ? (
-          <View style={styles.loadingContainer}>
-            <Text>{t('common.loading')}</Text>
-          </View>
-        ) : recentTickets.length > 0 ? (
-          <View style={styles.ticketsContainer}>
-            {recentTickets.map((ticket) => (
-              <TicketCard key={ticket.id} ticket={ticket} />
-            ))}
-          </View>
-        ) : (
-          <View style={styles.emptyContainer}>
-            <Ionicons name="ticket-outline" size={48} color="#ccc" />
-            <Text style={styles.emptyText}>Aucun billet disponible</Text>
-          </View>
-        )}
-      </View>
-
-      {/* Avertissements de sécurité */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Conseils de sécurité</Text>
-        <View style={styles.warningContainer}>
-          <View style={styles.warningCard}>
-            <Ionicons name="shield-checkmark" size={20} color="#4CAF50" />
-            <Text style={styles.warningText}>
-              {t('warnings.meetInPublic')}
-            </Text>
-          </View>
-          <View style={styles.warningCard}>
-            <Ionicons name="eye" size={20} color="#2196F3" />
-            <Text style={styles.warningText}>
-              {t('warnings.verifyTickets')}
-            </Text>
-          </View>
-          <View style={styles.warningCard}>
-            <Ionicons name="ban" size={20} color="#F44336" />
-            <Text style={styles.warningText}>
-              {t('warnings.noFinancialTransaction')}
-            </Text>
-          </View>
+        <View style={styles.headerRight}>
+          {user && (
+            <>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Notifications' as never)}
+                style={styles.iconButton}
+              >
+                <Ionicons name="notifications-outline" size={24} color="#666" />
+              </TouchableOpacity>
+              
+              {/* Bouton de déconnexion pour tests */}
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.alert(
+                    'Mode Invité',
+                    'Voulez-vous vous déconnecter pour tester le mode invité ?',
+                    [
+                      { text: 'Annuler', style: 'cancel' },
+                      { 
+                        text: 'Se déconnecter', 
+                        onPress: async () => {
+                          try {
+                            await signOut();
+                            // Rester sur les onglets en mode invité
+                            try {
+                              navigation.reset({ index: 0, routes: [{ name: 'Main' as any }] });
+                            } catch {}
+                          } catch (error) {
+                            console.error('Erreur déconnexion:', error);
+                          }
+                        }
+                      }
+                    ]
+                  );
+                }}
+                style={styles.iconButton}
+              >
+                <Ionicons name="log-out-outline" size={24} color="#666" />
+              </TouchableOpacity>
+            </>
+          )}
+          
+          <TouchableOpacity
+            onPress={() => user ? navigation.navigate('Profile' as never) : navigation.navigate('Login' as never)}
+            style={styles.profileButton}
+          >
+            {user ? (
+              <View style={styles.userAvatar}>
+                <Text style={styles.userInitial}>
+                  {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                </Text>
+              </View>
+            ) : (
+              <Ionicons name="person-outline" size={24} color="#2196F3" />
+            )}
+          </TouchableOpacity>
         </View>
       </View>
-    </ScrollView>
+
+      <ScrollView 
+        style={styles.scrollContent}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Message de bienvenue personnalisé */}
+        <View style={styles.welcomeSection}>
+          {user ? (
+            <>
+              <Text style={styles.welcomeText}>Bonjour {user.displayName || 'Utilisateur'} !</Text>
+              <Text style={styles.welcomeSubtext}>Trouvez le billet parfait ou échangez le vôtre</Text>
+              <View style={styles.guestModeInfo}>
+                <Ionicons name="information-circle" size={16} color="#2196F3" />
+                <Text style={styles.guestModeText}>
+                  Pour tester le mode invité, utilisez le bouton de déconnexion ↗️
+                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={styles.welcomeText}>Bienvenue sur SwapStadium</Text>
+              <Text style={styles.welcomeSubtext}>Découvrez les billets disponibles</Text>
+              <TouchableOpacity 
+                style={styles.loginPrompt}
+                onPress={() => navigation.navigate('Login' as never)}
+              >
+                <Text style={styles.loginPromptText}>Connectez-vous pour accéder à toutes les fonctionnalités</Text>
+                <Ionicons name="arrow-forward" size={16} color="#2196F3" />
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+
+        {/* Section de recherche rapide */}
+        <View style={styles.searchSection}>
+          <Text style={styles.sectionTitle}>Recherche rapide</Text>
+          <View style={styles.searchContainer}>
+            <Ionicons name="search" size={20} color="#666" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Rechercher par équipe, stade ou compétition..."
+              value={searchQuery}
+              onChangeText={handleSearch}
+              placeholderTextColor="#999"
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity 
+                onPress={() => handleSearch('')}
+                style={styles.clearButton}
+              >
+                <Ionicons name="close-circle" size={20} color="#999" />
+              </TouchableOpacity>
+            )}
+          </View>
+          
+          {/* Boutons de recherche rapide */}
+          <View style={styles.quickFilters}>
+            <TouchableOpacity 
+              style={styles.quickFilter}
+              onPress={() => handleSearch('PSG')}
+            >
+              <Text style={styles.quickFilterText}>PSG</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.quickFilter}
+              onPress={() => handleSearch('OM')}
+            >
+              <Text style={styles.quickFilterText}>OM</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.quickFilter}
+              onPress={() => handleSearch('Lyon')}
+            >
+              <Text style={styles.quickFilterText}>OL</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.quickFilter}
+              onPress={() => navigation.navigate('Search' as never)}
+            >
+              <Text style={styles.quickFilterText}>Recherche avancée</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Actions rapides (seulement pour les utilisateurs connectés) */}
+        {user && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Actions rapides</Text>
+            <View style={styles.actionsContainer}>
+              <QuickActionCard
+                icon="add-circle"
+                title={t('tickets.addTicket')}
+                subtitle="Publiez votre billet"
+                color="#4CAF50"
+                onPress={() => navigation.navigate('AddTicket' as never)}
+              />
+              <QuickActionCard
+                icon="swap-horizontal"
+                title={t('exchange.myExchanges')}
+                subtitle="Gérez vos échanges"
+                color="#FF9800"
+                onPress={() => navigation.navigate('Exchanges' as never)}
+              />
+            </View>
+          </View>
+        )}
+
+        {/* Billets disponibles */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>
+              {searchQuery ? `Résultats pour "${searchQuery}"` : 'Billets disponibles'}
+            </Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Search' as never)}>
+              <Text style={styles.seeAllText}>Voir tout</Text>
+            </TouchableOpacity>
+          </View>
+          
+          {loading ? (
+            <View style={styles.loadingContainer}>
+              <Text style={styles.loadingText}>{t('common.loading')}</Text>
+            </View>
+          ) : filteredTickets.length > 0 ? (
+            <View style={styles.ticketsContainer}>
+              {filteredTickets.map((ticket) => (
+                <TicketCard key={ticket.id} ticket={ticket} />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.emptyContainer}>
+              <Ionicons name="ticket-outline" size={48} color="#ccc" />
+              <Text style={styles.emptyText}>
+                {searchQuery ? 'Aucun billet trouvé pour cette recherche' : 'Aucun billet disponible'}
+              </Text>
+              {searchQuery && (
+                <TouchableOpacity 
+                  style={styles.clearSearchButton}
+                  onPress={() => handleSearch('')}
+                >
+                  <Text style={styles.clearSearchText}>Effacer la recherche</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </View>
+
+        {/* Conseils de sécurité */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Conseils de sécurité</Text>
+          <View style={styles.warningContainer}>
+            <View style={styles.warningCard}>
+              <Ionicons name="shield-checkmark" size={20} color="#4CAF50" />
+              <Text style={styles.warningText}>
+                {t('warnings.meetInPublic')}
+              </Text>
+            </View>
+            <View style={styles.warningCard}>
+              <Ionicons name="eye" size={20} color="#2196F3" />
+              <Text style={styles.warningText}>
+                {t('warnings.verifyTickets')}
+              </Text>
+            </View>
+            <View style={styles.warningCard}>
+              <Ionicons name="ban" size={20} color="#F44336" />
+              <Text style={styles.warningText}>
+                {t('warnings.noFinancialTransaction')}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 };
 
@@ -215,10 +388,139 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     backgroundColor: 'white',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+    paddingTop: 50, // For status bar
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  logoContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logoText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#2196F3',
+    marginLeft: 8,
+  },
+  iconButton: {
+    padding: 8,
+    borderRadius: 20,
+  },
+  profileButton: {
+    padding: 8,
+  },
+  userAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#2196F3',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  userInitial: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  scrollContent: {
+    flex: 1,
+  },
+  welcomeSection: {
+    padding: 20,
+    backgroundColor: 'white',
+    marginBottom: 10,
   },
   welcomeText: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 5,
+  },
+  welcomeSubtext: {
     fontSize: 16,
     color: '#666',
+    marginBottom: 15,
+  },
+  loginPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f8ff',
+    padding: 12,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#2196F3',
+  },
+  loginPromptText: {
+    flex: 1,
+    color: '#2196F3',
+    fontSize: 14,
+    marginRight: 8,
+  },
+  guestModeInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f8ff',
+    padding: 8,
+    borderRadius: 6,
+    marginTop: 10,
+  },
+  guestModeText: {
+    flex: 1,
+    color: '#2196F3',
+    fontSize: 12,
+    marginLeft: 6,
+    fontStyle: 'italic',
+  },
+  searchSection: {
+    padding: 20,
+    backgroundColor: 'white',
+    marginBottom: 10,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8f8f8',
+    borderRadius: 25,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    marginBottom: 15,
+  },
+  searchIcon: {
+    marginRight: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+  },
+  clearButton: {
+    padding: 5,
+  },
+  quickFilters: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  quickFilter: {
+    backgroundColor: '#e3f2fd',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: '#2196F3',
+  },
+  quickFilterText: {
+    color: '#2196F3',
+    fontSize: 12,
+    fontWeight: '500',
   },
   userName: {
     fontSize: 24,
@@ -229,8 +531,10 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   section: {
-    marginTop: 20,
+    marginBottom: 10,
     paddingHorizontal: 20,
+    paddingVertical: 15,
+    backgroundColor: 'white',
   },
   sectionTitle: {
     fontSize: 20,
@@ -285,7 +589,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   ticketCard: {
-    backgroundColor: 'white',
+    backgroundColor: '#fafafa',
     padding: 15,
     borderRadius: 10,
     shadowColor: '#000',
@@ -351,6 +655,10 @@ const styles = StyleSheet.create({
     padding: 40,
     alignItems: 'center',
   },
+  loadingText: {
+    color: '#666',
+    fontSize: 16,
+  },
   emptyContainer: {
     padding: 40,
     alignItems: 'center',
@@ -359,6 +667,16 @@ const styles = StyleSheet.create({
     marginTop: 10,
     color: '#666',
     fontSize: 16,
+    textAlign: 'center',
+  },
+  clearSearchButton: {
+    marginTop: 10,
+    padding: 8,
+  },
+  clearSearchText: {
+    color: '#2196F3',
+    fontSize: 14,
+    textAlign: 'center',
   },
   warningContainer: {
     gap: 10,
@@ -366,7 +684,7 @@ const styles = StyleSheet.create({
   warningCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'white',
+    backgroundColor: '#fafafa',
     padding: 15,
     borderRadius: 8,
     shadowColor: '#000',

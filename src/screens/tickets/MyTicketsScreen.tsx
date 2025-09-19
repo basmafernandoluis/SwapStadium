@@ -15,6 +15,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { TicketService, Ticket as ServiceTicket } from '../../services/ticketService';
 import { RootStackParamList } from '../../navigation/AppNavigator';
+import GuestPrompt from '../../components/GuestPrompt';
 
 const MyTicketsScreen = () => {
   const { t } = useTranslation();
@@ -27,7 +28,10 @@ const MyTicketsScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    if (!user) return;    
+    if (!user) {
+      setLoading(false);
+      return;
+    }    
     setLoading(true);
     const unsub = TicketService.subscribeMyTickets((tks) => {
       setTickets(tks);
@@ -130,6 +134,18 @@ const MyTicketsScreen = () => {
         <ActivityIndicator size="large" color="#2196F3" />
         <Text style={styles.loadingText}>Chargement de vos billets...</Text>
       </View>
+    );
+  }
+
+  // Mode invité - incitation à se connecter
+  if (!user) {
+    return (
+      <GuestPrompt
+        icon="ticket-outline"
+        title="Connectez-vous pour gérer vos billets"
+        subtitle="Créez un compte pour publier vos billets et suivre vos échanges"
+        showFeatures={true}
+      />
     );
   }
 

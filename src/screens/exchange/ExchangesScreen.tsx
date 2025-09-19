@@ -1,16 +1,20 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, ScrollView, SectionList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { ExchangeService, ExchangeRequest } from '../../services/exchangeService';
 import { AuthService } from '../../services/authService';
 import { TicketService, Ticket } from '../../services/ticketService';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { firestore } from '../../services/firebase';
+import { RootStackParamList } from '../../navigation/AppNavigator';
+import GuestPrompt from '../../components/GuestPrompt';
 
 interface DecoratedExchange extends ExchangeRequest { fromTitle?: string; toTitle?: string; selectedFromTitle?: string; }
 
 const ExchangesScreen: React.FC = () => {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { user } = useAuth();
   const myUid = (user as any)?.uid || (user as any)?.id || AuthService.getCurrentUser()?.uid || null;
   const { showError, showSuccess } = useGlobalToast();
@@ -536,6 +540,24 @@ const ExchangesScreen: React.FC = () => {
   if (loading) return (
     <View style={styles.center}> <ActivityIndicator size="large" color="#2196F3" /> <Text style={styles.loading}>Chargement échanges...</Text></View>
   );
+
+  // Mode invité - incitation à se connecter
+  if (!user || !myUid) {
+    return (
+      <GuestPrompt
+        icon="swap-horizontal-outline"
+        title="Connectez-vous pour gérer vos échanges"
+        subtitle="Créez un compte pour proposer et suivre vos échanges de billets"
+        showFeatures={true}
+        features={[
+          { icon: 'swap-horizontal', text: 'Proposer des échanges' },
+          { icon: 'notifications', text: 'Recevoir des notifications' },
+          { icon: 'checkmark-circle', text: 'Confirmer les échanges' },
+          { icon: 'star', text: 'Noter vos partenaires' },
+        ]}
+      />
+    );
+  }
 
   const sections = [
     { key: 'incoming', data: incoming },

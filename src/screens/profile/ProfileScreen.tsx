@@ -47,6 +47,10 @@ const ProfileScreen = () => {
               showSuccess('🔄 Déconnexion en cours...');
               await signOut();
               showSuccess('✅ Déconnexion réussie ! À bientôt sur SwapStadium 👋');
+              // Rester dans l'application en mode invité (retour aux onglets)
+              try {
+                navigation.reset({ index: 0, routes: [{ name: 'Main' as any }] });
+              } catch {}
             } catch (error: any) {
               console.error('Erreur de déconnexion:', error);
               showError(`❌ Erreur de déconnexion: ${error.message || 'Veuillez réessayer'}`);
@@ -73,25 +77,82 @@ const ProfileScreen = () => {
 
   return (
     <ScrollView style={styles.container}>
-      {/* Header du profil */}
-      <View style={styles.header}>
-        <View style={styles.avatarContainer}>
-          <View style={styles.avatar}>
-            <Ionicons name="person" size={40} color="#2196F3" />
+      {!user ? (
+        /* Mode invité - Écran de connexion */
+        <View style={styles.guestContainer}>
+          <View style={styles.guestHeader}>
+            <Ionicons name="person-outline" size={80} color="#ccc" />
+            <Text style={styles.guestTitle}>Rejoignez SwapStadium</Text>
+            <Text style={styles.guestSubtitle}>
+              Créez votre profil pour accéder à toutes les fonctionnalités
+            </Text>
           </View>
-          <TouchableOpacity style={styles.editAvatarButton}>
-            <Ionicons name="camera" size={16} color="white" />
-          </TouchableOpacity>
+          
+          <View style={styles.guestFeatures}>
+            <View style={styles.featureItem}>
+              <Ionicons name="ticket" size={20} color="#2196F3" />
+              <Text style={styles.featureText}>Publiez vos billets</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="swap-horizontal" size={20} color="#2196F3" />
+              <Text style={styles.featureText}>Échangez avec d'autres fans</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="star" size={20} color="#2196F3" />
+              <Text style={styles.featureText}>Construisez votre réputation</Text>
+            </View>
+            <View style={styles.featureItem}>
+              <Ionicons name="notifications" size={20} color="#2196F3" />
+              <Text style={styles.featureText}>Recevez des notifications</Text>
+            </View>
+          </View>
+          
+          <View style={styles.guestActions}>
+            <TouchableOpacity 
+              style={styles.primaryButton} 
+              onPress={() => navigation.navigate('Register')}
+            >
+              <Ionicons name="person-add" size={20} color="white" />
+              <Text style={styles.primaryButtonText}>Créer un compte</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.secondaryButton} 
+              onPress={() => navigation.navigate('Login')}
+            >
+              <Text style={styles.secondaryButtonText}>J'ai déjà un compte</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity 
+              style={styles.tertiaryButton} 
+              onPress={() => navigation.navigate('Search')}
+            >
+              <Text style={styles.tertiaryButtonText}>Continuer sans compte</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-        
-        <Text style={styles.userName}>{user?.displayName}</Text>
-        <Text style={styles.userEmail}>{user?.email}</Text>
-        
-        {/* Indicateur de statut de connexion */}
-        <View style={styles.connectionStatus}>
-          <Ionicons name="wifi" size={16} color="#4CAF50" />
-          <Text style={styles.connectionText}>Connecté</Text>
-        </View>
+      ) : (
+        /* Mode utilisateur connecté - Profil normal */
+        <>
+          {/* Header du profil */}
+          <View style={styles.header}>
+            <View style={styles.avatarContainer}>
+              <View style={styles.avatar}>
+                <Ionicons name="person" size={40} color="#2196F3" />
+              </View>
+              <TouchableOpacity style={styles.editAvatarButton}>
+                <Ionicons name="camera" size={16} color="white" />
+              </TouchableOpacity>
+            </View>
+            
+            <Text style={styles.userName}>{user?.displayName}</Text>
+            <Text style={styles.userEmail}>{user?.email}</Text>
+            
+            {/* Indicateur de statut de connexion */}
+            <View style={styles.connectionStatus}>
+              <Ionicons name="wifi" size={16} color="#4CAF50" />
+              <Text style={styles.connectionText}>Connecté</Text>
+            </View>
         
         <View style={styles.statsContainer}>
           <View style={styles.statItem}>
@@ -243,6 +304,8 @@ const ProfileScreen = () => {
       <View style={styles.footer}>
         <Text style={styles.appVersion}>SwapStadium v1.0.0</Text>
       </View>
+        </>
+      )}
     </ScrollView>
   );
 };
@@ -385,6 +448,82 @@ const styles = StyleSheet.create({
   appVersion: {
     fontSize: 14,
     color: '#999',
+  },
+  guestContainer: {
+    flex: 1,
+    backgroundColor: 'white',
+    padding: 20,
+  },
+  guestHeader: {
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  guestTitle: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#333',
+    marginTop: 20,
+    textAlign: 'center',
+  },
+  guestSubtitle: {
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+    marginTop: 10,
+    lineHeight: 22,
+  },
+  guestFeatures: {
+    marginBottom: 40,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  featureText: {
+    fontSize: 16,
+    color: '#333',
+    marginLeft: 15,
+  },
+  guestActions: {
+    gap: 15,
+  },
+  primaryButton: {
+    backgroundColor: '#2196F3',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    borderRadius: 10,
+  },
+  primaryButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+  secondaryButton: {
+    backgroundColor: 'transparent',
+    borderWidth: 2,
+    borderColor: '#2196F3',
+    padding: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  secondaryButtonText: {
+    color: '#2196F3',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  tertiaryButton: {
+    backgroundColor: 'transparent',
+    padding: 12,
+    alignItems: 'center',
+  },
+  tertiaryButtonText: {
+    color: '#666',
+    fontSize: 14,
+    textDecorationLine: 'underline',
   },
 });
 

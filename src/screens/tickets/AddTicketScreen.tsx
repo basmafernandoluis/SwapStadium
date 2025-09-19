@@ -24,6 +24,20 @@ const AddTicketScreen = () => {
   const { user } = useAuth();
   const { showSuccess, showError } = useGlobalToast();
   
+  // Redirection si non connecté
+  React.useEffect(() => {
+    if (!user) {
+      Alert.alert(
+        'Connexion requise',
+        'Vous devez être connecté pour publier un billet.',
+        [
+          { text: 'Annuler', onPress: () => navigation.goBack() },
+          { text: 'Se connecter', onPress: () => navigation.navigate('Login' as never) }
+        ]
+      );
+    }
+  }, [user, navigation]);
+
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     homeTeam: '',

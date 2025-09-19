@@ -8,6 +8,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<User>;
   signUp: (email: string, password: string, displayName: string) => Promise<User>;
   signOut: () => Promise<void>;
+  clearAllAuth: () => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
 }
 
@@ -19,18 +20,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    console.log('🔍 useAuth - Démarrage du listener onAuthStateChanged');
     const unsubscribe = AuthService.onAuthStateChanged(async (firebaseUser) => {
+      console.log('🔍 useAuth - onAuthStateChanged appelé:', firebaseUser ? 'Utilisateur trouvé' : 'Pas d\'utilisateur');
       setFirebaseUser(firebaseUser);
       
       if (firebaseUser) {
         try {
+          console.log('🔍 useAuth - Récupération des données utilisateur...');
           const userData = await AuthService.getCurrentUser();
           setUser(userData);
+          console.log('🔍 useAuth - Données utilisateur récupérées:', userData?.email);
         } catch (error) {
           console.error('Erreur lors de la récupération des données utilisateur:', error);
           setUser(null);
         }
       } else {
+        console.log('🔍 useAuth - Aucun utilisateur, mode invité activé');
         setUser(null);
       }
       
@@ -92,6 +98,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const clearAllAuth = async () => {
+    try {
+      await AuthService.clearAllAuth();
+      setUser(null);
+      setFirebaseUser(null);
+    } catch (error) {
+      console.error('Erreur de vidage complet:', error);
+      throw error;
+    }
+  };
+
   const updateProfile = async (updates: Partial<User>) => {
     if (!user) throw new Error('Utilisateur non connecté');
     
@@ -111,6 +128,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     signIn,
     signUp,
     signOut,
+    clearAllAuth,
     updateProfile
   };
 

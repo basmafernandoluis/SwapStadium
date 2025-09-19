@@ -43,6 +43,10 @@ const LoginScreen = () => {
       setLoading(true);
       await signIn(email, password);
       showSuccess('Connexion réussie ! Bienvenue sur SwapStadium 🏟️');
+      // Nettoyer l'historique et aller aux onglets (évite de revenir sur Login après déconnexion)
+      try {
+        (navigation as any).reset({ index: 0, routes: [{ name: 'Main' }] });
+      } catch {}
     } catch (error: any) {
       console.error('Erreur de connexion détaillée:', error);
       let errorMessage = 'Erreur de connexion';

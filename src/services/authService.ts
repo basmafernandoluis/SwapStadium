@@ -170,6 +170,23 @@ export class AuthService {
     });
   }
   
+  // Méthode pour vider complètement la session Firebase (utile pour le mode invité)
+  static async clearAllAuth(): Promise<void> {
+    try {
+      await firebase.auth().signOut();
+      // Vider aussi le cache AsyncStorage pour toutes les clés Firebase possibles
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      const keys = await AsyncStorage.getAllKeys();
+      const firebaseKeys = keys.filter((key: string) => key.includes('firebase:auth'));
+      if (firebaseKeys.length > 0) {
+        await AsyncStorage.multiRemove(firebaseKeys);
+      }
+      console.log('🧹 AuthService - Session complètement vidée');
+    } catch (error) {
+      console.error('❌ AuthService - Erreur lors du vidage de session:', error);
+    }
+  }
+  
   // Messages d'erreur en français
   private static getErrorMessage(errorCode: string): string {
     switch (errorCode) {
