@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Ticket } from '../types';
-import { useTranslation } from '../hooks/useTranslation';
 
 interface TicketCardProps {
   ticket: Ticket;
@@ -24,8 +23,6 @@ const TicketCard: React.FC<TicketCardProps> = ({
   onPress, 
   showUser = true 
 }) => {
-  const { t } = useTranslation();
-
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString('fr-FR', {
       weekday: 'short',
@@ -36,17 +33,9 @@ const TicketCard: React.FC<TicketCardProps> = ({
     });
   };
 
-  const getCategoryColor = (category: string) => {
-    return category === 'exchange' ? '#2196F3' : '#4CAF50';
-  };
-
-  const getCategoryText = (category: string) => {
-    return category === 'exchange' ? t('tickets.exchange') : t('tickets.giveaway');
-  };
-
   return (
     <TouchableOpacity style={styles.container} onPress={onPress}>
-      {/* En-tête avec les équipes et catégorie */}
+      {/* En-tête avec les équipes (catégorie masquée) */}
       <View style={styles.header}>
         <View style={styles.matchInfo}>
           <Text style={styles.matchTitle} numberOfLines={1}>
@@ -54,16 +43,7 @@ const TicketCard: React.FC<TicketCardProps> = ({
           </Text>
           <Text style={styles.competition}>{ticket.match.competition}</Text>
         </View>
-        <View 
-          style={[
-            styles.categoryBadge, 
-            { backgroundColor: getCategoryColor(ticket.category) }
-          ]}
-        >
-          <Text style={styles.categoryText}>
-            {getCategoryText(ticket.category)}
-          </Text>
-        </View>
+        {/* Badge de catégorie supprimé */}
       </View>
 
       {/* Informations du match */}

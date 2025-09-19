@@ -39,8 +39,10 @@ const HomeScreen = () => {
       // Utilise désormais le feed public (hors billets de l'utilisateur)
       const result = await TicketService.getPublicActiveTickets({ limit: 20 });
       if (result.success && result.tickets) {
-        // Filtrer uniquement les tickets avec un id défini pour correspondre à l'UI
-        const tickets = result.tickets.filter(t => !!t.id).slice(0, 8) as ServiceTicket[];
+        // Filtrer uniquement les tickets d'échange et avec un id défini
+        const tickets = result.tickets
+          .filter(t => !!t.id && (t as any).category !== 'giveaway')
+          .slice(0, 8) as ServiceTicket[];
         setRecentTickets(tickets);
         setFilteredTickets(tickets);
       } else {
@@ -104,13 +106,6 @@ const HomeScreen = () => {
         <Text style={styles.matchTitle} numberOfLines={1}>
           {ticket.match.homeTeam} vs {ticket.match.awayTeam}
         </Text>
-        <View style={[styles.categoryBadge, 
-          { backgroundColor: ticket.category === 'exchange' ? '#2196F3' : '#4CAF50' }
-        ]}>
-          <Text style={styles.categoryText}>
-            {ticket.category === 'exchange' ? 'Échange' : 'Don'}
-          </Text>
-        </View>
       </View>
       <Text style={styles.stadiumText}>{ticket.match.stadium}</Text>
       <Text style={styles.dateText}>
@@ -151,12 +146,12 @@ const HomeScreen = () => {
                 <Ionicons name="notifications-outline" size={24} color="#666" />
               </TouchableOpacity>
               
-              {/* Bouton de déconnexion pour tests */}
+              {/* Bouton de déconnexion */}
               <TouchableOpacity
                 onPress={() => {
                   Alert.alert(
-                    'Mode Invité',
-                    'Voulez-vous vous déconnecter pour tester le mode invité ?',
+                    'Déconnexion',
+                    'Voulez-vous vous déconnecter ?',
                     [
                       { text: 'Annuler', style: 'cancel' },
                       { 
@@ -213,12 +208,6 @@ const HomeScreen = () => {
             <>
               <Text style={styles.welcomeText}>Bonjour {user.displayName || 'Utilisateur'} !</Text>
               <Text style={styles.welcomeSubtext}>Trouvez le billet parfait ou échangez le vôtre</Text>
-              <View style={styles.guestModeInfo}>
-                <Ionicons name="information-circle" size={16} color="#2196F3" />
-                <Text style={styles.guestModeText}>
-                  Pour tester le mode invité, utilisez le bouton de déconnexion ↗️
-                </Text>
-              </View>
             </>
           ) : (
             <>
@@ -613,16 +602,7 @@ const styles = StyleSheet.create({
     color: '#333',
     flex: 1,
   },
-  categoryBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  categoryText: {
-    color: 'white',
-    fontSize: 12,
-    fontWeight: '500',
-  },
+  // Catégories masquées pour le moment
   stadiumText: {
     fontSize: 14,
     color: '#666',

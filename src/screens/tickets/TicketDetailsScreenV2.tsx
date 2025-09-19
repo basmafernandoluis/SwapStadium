@@ -549,21 +549,7 @@ const TicketDetailsScreenV2 = () => {
         </View>
       </View>
 
-      <View style={styles.categoryContainer}>
-        <View style={[
-          styles.categoryBadge,
-          { backgroundColor: ticket.category === 'exchange' ? '#2196F3' : '#4CAF50' }
-        ]}>
-          <Ionicons 
-            name={ticket.category === 'exchange' ? 'swap-horizontal' : 'gift'} 
-            size={20} 
-            color="white" 
-          />
-          <Text style={styles.categoryText}>
-            {ticket.category === 'exchange' ? 'Échange' : 'Don'}
-          </Text>
-        </View>
-      </View>
+      {/* Badge catégorie masqué: app dédiée à l'échange */}
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>📅 Informations du match</Text>
@@ -612,7 +598,7 @@ const TicketDetailsScreenV2 = () => {
         </View>
       </View>
 
-      {ticket.category === 'exchange' && ticket.desiredSeat && (
+      {ticket.desiredSeat && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>🔄 Place souhaitée en échange</Text>
           <View style={styles.infoCard}>

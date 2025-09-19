@@ -19,7 +19,9 @@ const PublicTicketsScreen: React.FC = () => {
   useEffect(() => {
     setLoading(true);
     const unsub = TicketService.subscribePublicActiveTickets({ limit: 100 }, (tks) => {
-      setTickets(tks);
+      // Masquer les billets de type "Don" pour le moment
+      const onlyExchange = (tks || []).filter(t => (t as any).category !== 'giveaway');
+      setTickets(onlyExchange);
       setLoading(false);
     });
     return () => { unsub(); };
@@ -51,9 +53,6 @@ const PublicTicketsScreen: React.FC = () => {
     <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('TicketDetails', { ticketId: item.id! })}>
       <View style={styles.header}>        
         <Text style={styles.title} numberOfLines={1}>{item.match.homeTeam} vs {item.match.awayTeam}</Text>
-        <View style={[styles.categoryBadge,{backgroundColor: item.category === 'exchange' ? '#2196F3':'#4CAF50'}]}>
-          <Text style={styles.categoryText}>{item.category === 'exchange' ? 'Échange' : 'Don'}</Text>
-        </View>
       </View>
       <Text style={styles.stadium}>{item.match.stadium} • {new Date(item.match.date).toLocaleDateString('fr-FR')}</Text>
       <Text style={styles.seat}>Section {item.currentSeat.section} - Rangée {item.currentSeat.row}</Text>

@@ -15,6 +15,7 @@ import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { AuthService } from '../../services/authService';
+import { TicketService } from '../../services/ticketService';
 
 const ProfileScreen = () => {
   const { user, signOut } = useAuth();
@@ -25,6 +26,7 @@ const ProfileScreen = () => {
   const [phone, setPhone] = useState<string>('');
   const [whatsapp, setWhatsapp] = useState<string>('');
   const [saving, setSaving] = useState(false);
+  const [miniStats, setMiniStats] = useState<{ userTickets: number; totalTickets: number; loading: boolean }>({ userTickets: 0, totalTickets: 0, loading: true });
 
   useEffect(() => {
     (async () => {
@@ -33,6 +35,24 @@ const ProfileScreen = () => {
       setWhatsapp(merged?.whatsapp || '');
     })();
   }, []);
+
+  useEffect(() => {
+    const loadStats = async () => {
+      try {
+        setMiniStats(prev => ({ ...prev, loading: true }));
+        const allTicketsResult = await TicketService.getPublicActiveTickets({ limit: 200 });
+        const userTicketsResult = user ? await TicketService.getMyTickets() : { success: true, tickets: [] as any[] };
+        setMiniStats({
+          userTickets: (userTicketsResult as any).tickets?.length || 0,
+          totalTickets: (allTicketsResult as any).tickets?.length || 0,
+          loading: false,
+        });
+      } catch (e) {
+        setMiniStats(prev => ({ ...prev, loading: false }));
+      }
+    };
+    loadStats();
+  }, [user]);
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -153,6 +173,24 @@ const ProfileScreen = () => {
               <Ionicons name="wifi" size={16} color="#4CAF50" />
               <Text style={styles.connectionText}>Connecté</Text>
             </View>
+
+            {/* Mini stats compactes */}
+            <View style={styles.miniStatsRow}>
+              <View style={[styles.miniStatCard, { borderLeftColor: '#FF9800' }]}>
+                <View style={styles.miniStatHeader}>
+                  <Ionicons name="ticket" size={18} color="#FF9800" />
+                  <Text style={styles.miniStatLabel}>Mes billets</Text>
+                </View>
+                <Text style={styles.miniStatValue}>{miniStats.loading ? '…' : miniStats.userTickets}</Text>
+              </View>
+              <View style={[styles.miniStatCard, { borderLeftColor: '#9C27B0' }]}>
+                <View style={styles.miniStatHeader}>
+                  <Ionicons name="library" size={18} color="#9C27B0" />
+                  <Text style={styles.miniStatLabel}>Billets actifs</Text>
+                </View>
+                <Text style={styles.miniStatValue}>{miniStats.loading ? '…' : miniStats.totalTickets}</Text>
+              </View>
+            </View>
         
         <View style={styles.statsContainer}>
           <View style={styles.statItem}>
@@ -227,26 +265,7 @@ const ProfileScreen = () => {
             <Text style={styles.saveBtnText}>Enregistrer</Text>
           </TouchableOpacity>
           
-          {/* Bouton de test pour ajouter des coordonnées de démo */}
-          <TouchableOpacity
-            style={[styles.saveBtn, {backgroundColor:'#FF9800', marginTop:8}]}
-            onPress={async ()=>{
-              if (!user?.uid) { showError('Utilisateur non connecté'); return; }
-              const testPhone = '+33123456789';
-              const testWhatsapp = '+33987654321';
-              setPhone(testPhone);
-              setWhatsapp(testWhatsapp);
-              try {
-                await AuthService.updateUserProfile(user.uid, { phone: testPhone, whatsapp: testWhatsapp });
-                showSuccess('🧪 Coordonnées de test ajoutées ! Parfait pour tester les échanges.');
-              } catch (e:any) {
-                console.error('test profile error', e); showError('Erreur test');
-              }
-            }}
-          >
-            <Ionicons name="flask" size={16} color="white" />
-            <Text style={styles.saveBtnText}>Ajouter coordonnées de test</Text>
-          </TouchableOpacity>
+          
         </View>
         
         <ProfileItem
@@ -397,6 +416,36 @@ const styles = StyleSheet.create({
     color: '#4CAF50',
     fontWeight: '600',
     marginLeft: 6,
+  },
+  miniStatsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  miniStatCard: {
+    flex: 1,
+    backgroundColor: '#fafafa',
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderLeftWidth: 3,
+  },
+  miniStatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  miniStatLabel: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '600',
+  },
+  miniStatValue: {
+    marginTop: 6,
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#333',
   },
   section: {
     backgroundColor: 'white',

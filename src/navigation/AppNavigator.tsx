@@ -22,7 +22,6 @@ import FirebaseTestScreen from '../screens/FirebaseTestScreen';
 import SignupTestScreen from '../screens/SignupTestScreen';
 import AddTicketTestScreen from '../screens/AddTicketTestScreen';
 import NavigationTestScreen from '../screens/NavigationTestScreen';
-import AppStatusScreen from '../screens/AppStatusScreen';
 
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from '../hooks/useTranslation';
@@ -47,7 +46,6 @@ export type RootStackParamList = {
   EditProfile: undefined;
   Notifications: undefined;
   Terms: undefined;
-  AppStatus: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -129,11 +127,6 @@ const TabNavigator = () => {
         name="Profile" 
         component={ProfileScreen}
         options={{ title: t('profile.myProfile') }}
-      />
-      <Tab.Screen 
-        name="AppStatus" 
-        component={AppStatusScreen}
-        options={{ title: '📊 Stats' }}
       />
     </Tab.Navigator>
   );

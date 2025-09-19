@@ -59,8 +59,7 @@ const AddTicketTestScreen = () => {
 
       const ticketId = await TicketService.createTicket(testTicketData);
       
-      showSuccess(`🎉 Billet de test créé avec succès !\n\nType: ${type === 'exchange' ? 'Échange' : 'Don'}\nID: ${ticketId}\n\nLe billet est en cours de modération.`);
-  showSuccess(`🎉 Billet de test créé avec succès !\n\nType: ${type === 'exchange' ? 'Échange' : 'Don'}\nID: ${ticketId}`);
+    showSuccess(`🎉 Billet de test créé avec succès !\n\nType: Échange\nID: ${ticketId}`);
       
     } catch (error: any) {
       console.error('Erreur lors de la création du billet de test:', error);
@@ -87,7 +86,7 @@ const AddTicketTestScreen = () => {
 
       let created = 0;
       for (const match of matches) {
-        for (const type of ['exchange', 'giveaway'] as const) {
+        for (const type of ['exchange'] as const) {
           const ticketData: CreateTicketData = {
             title: `${match.home} vs ${match.away}`,
             match: {
@@ -109,9 +108,7 @@ const AddTicketTestScreen = () => {
                 number: Math.floor(Math.random() * 30) + 1
               }
             } : {}),
-            description: type === 'exchange' 
-              ? `Échange pour ${match.home} vs ${match.away}. Excellente place disponible.`
-              : `Don de billet pour ${match.home} vs ${match.away}. Ne peux plus y aller.`,
+            description: `Échange pour ${match.home} vs ${match.away}. Excellente place disponible.`,
             category: type,
             images: [],
             preferences: [],
@@ -155,6 +152,7 @@ const AddTicketTestScreen = () => {
           <Text style={styles.buttonText}>Créer un billet d'échange</Text>
         </TouchableOpacity>
 
+        {false && (
         <TouchableOpacity 
           style={[styles.testButton, { backgroundColor: '#4CAF50' }]}
           onPress={() => createTestTicket('giveaway')}
@@ -163,6 +161,7 @@ const AddTicketTestScreen = () => {
           <Ionicons name="gift" size={24} color="white" />
           <Text style={styles.buttonText}>Créer un billet de don</Text>
         </TouchableOpacity>
+        )}
 
         <TouchableOpacity 
           style={[styles.testButton, { backgroundColor: '#FF9800' }]}

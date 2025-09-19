@@ -20,23 +20,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    console.log('🔍 useAuth - Démarrage du listener onAuthStateChanged');
     const unsubscribe = AuthService.onAuthStateChanged(async (firebaseUser) => {
-      console.log('🔍 useAuth - onAuthStateChanged appelé:', firebaseUser ? 'Utilisateur trouvé' : 'Pas d\'utilisateur');
       setFirebaseUser(firebaseUser);
       
       if (firebaseUser) {
         try {
-          console.log('🔍 useAuth - Récupération des données utilisateur...');
           const userData = await AuthService.getCurrentUser();
           setUser(userData);
-          console.log('🔍 useAuth - Données utilisateur récupérées:', userData?.email);
         } catch (error) {
           console.error('Erreur lors de la récupération des données utilisateur:', error);
           setUser(null);
         }
       } else {
-        console.log('🔍 useAuth - Aucun utilisateur, mode invité activé');
         setUser(null);
       }
       

@@ -96,13 +96,7 @@ const MyTicketsScreen = () => {
             </Text>
           </View>
         </View>
-        <View style={[styles.categoryBadge, 
-          { backgroundColor: ticket.category === 'exchange' ? '#2196F3' : '#4CAF50' }
-        ]}>
-          <Text style={styles.categoryText}>
-            {ticket.category === 'exchange' ? 'Échange' : 'Don'}
-          </Text>
-        </View>
+        {/* Badge catégorie masqué */}
       </View>
 
       <View style={styles.matchInfo}>

@@ -31,8 +31,10 @@ const SearchScreen = () => {
       };
       
       // Remplacement: on utilise le feed public puis on applique un filtrage léger côté client
-      const result = await TicketService.getPublicActiveTickets({ limit: 100 });
-      let list = result.success && result.tickets ? result.tickets : [];
+  const result = await TicketService.getPublicActiveTickets({ limit: 100 });
+  let list = result.success && result.tickets ? result.tickets : [];
+  // Ne montrer que les échanges pour le moment
+  list = list.filter(t => (t as any).category !== 'giveaway');
       if (searchFilters.match) {
         const term = searchFilters.match.toLowerCase();
         list = list.filter(t =>
@@ -41,9 +43,7 @@ const SearchScreen = () => {
           t.match.stadium.toLowerCase().includes(term)
         );
       }
-      if (searchFilters.category) {
-        list = list.filter(t => t.category === searchFilters.category);
-      }
+      // Filtre par catégorie désactivé tant que la fonctionnalité Don est masquée
       setTickets(list);
     } catch (error) {
       console.error('Erreur lors de la recherche:', error);
@@ -69,13 +69,6 @@ const SearchScreen = () => {
         <Text style={styles.matchTitle} numberOfLines={1}>
           {item.match.homeTeam} vs {item.match.awayTeam}
         </Text>
-        <View style={[styles.categoryBadge, 
-          { backgroundColor: item.category === 'exchange' ? '#2196F3' : '#4CAF50' }
-        ]}>
-          <Text style={styles.categoryText}>
-            {item.category === 'exchange' ? 'Échange' : 'Don'}
-          </Text>
-        </View>
       </View>
       
       <Text style={styles.stadiumText}>{item.match.stadium}</Text>
@@ -128,24 +121,6 @@ const SearchScreen = () => {
 
       {/* Filtres rapides */}
       <View style={styles.filtersContainer}>
-        <TouchableOpacity 
-          style={[styles.filterChip, filters.category === 'exchange' && styles.activeFilter]}
-          onPress={() => setFilters({ ...filters, category: filters.category === 'exchange' ? undefined : 'exchange' })}
-        >
-          <Text style={[styles.filterText, filters.category === 'exchange' && styles.activeFilterText]}>
-            Échanges
-          </Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={[styles.filterChip, filters.category === 'giveaway' && styles.activeFilter]}
-          onPress={() => setFilters({ ...filters, category: filters.category === 'giveaway' ? undefined : 'giveaway' })}
-        >
-          <Text style={[styles.filterText, filters.category === 'giveaway' && styles.activeFilterText]}>
-            Dons
-          </Text>
-        </TouchableOpacity>
-        
         <TouchableOpacity 
           style={styles.filterChip}
           onPress={() => Alert.alert('Filtres', 'Fonctionnalité de filtres avancés à venir')}

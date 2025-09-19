@@ -49,7 +49,7 @@ const AddTicketScreen = () => {
     currentRow: '',
     currentSeat: '',
     description: '',
-    category: 'exchange' as 'exchange' | 'giveaway',
+  category: 'exchange' as 'exchange' | 'giveaway',
     wantedSection: '',
     wantedRow: '',
     wantedSeat: '',
@@ -106,7 +106,7 @@ const AddTicketScreen = () => {
           number: parseInt(formData.currentSeat.trim(), 10)
         },
         description: formData.description.trim(),
-        category: formData.category,
+  category: 'exchange',
         images: [],
         preferences: [],
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
@@ -251,7 +251,6 @@ const AddTicketScreen = () => {
 
         <Text style={styles.sectionTitle}>Place souhaitée (pour échange)</Text>
         
-        {formData.category === 'exchange' && (
           <>
             <View style={styles.row}>
               <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
@@ -292,7 +291,6 @@ const AddTicketScreen = () => {
               </Text>
             </View>
           </>
-        )}
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Description</Text>
@@ -307,37 +305,7 @@ const AddTicketScreen = () => {
           />
         </View>
 
-        <Text style={styles.sectionTitle}>Type d'annonce</Text>
-        
-        <View style={styles.categoryContainer}>
-          <TouchableOpacity 
-            style={[styles.categoryOption, formData.category === 'exchange' && styles.selectedCategory]}
-            onPress={() => setFormData({ ...formData, category: 'exchange' })}
-          >
-            <Ionicons 
-              name="swap-horizontal" 
-              size={24} 
-              color={formData.category === 'exchange' ? 'white' : '#2196F3'} 
-            />
-            <Text style={[styles.categoryText, formData.category === 'exchange' && styles.selectedCategoryText]}>
-              Échange
-            </Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={[styles.categoryOption, formData.category === 'giveaway' && styles.selectedCategory]}
-            onPress={() => setFormData({ ...formData, category: 'giveaway' })}
-          >
-            <Ionicons 
-              name="gift" 
-              size={24} 
-              color={formData.category === 'giveaway' ? 'white' : '#4CAF50'} 
-            />
-            <Text style={[styles.categoryText, formData.category === 'giveaway' && styles.selectedCategoryText]}>
-              Don
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {/* Type d'annonce masqué: l'application est dédiée à l'échange */}
 
         <TouchableOpacity 
           style={[styles.saveButton, loading && styles.saveButtonDisabled]} 

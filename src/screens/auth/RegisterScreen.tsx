@@ -290,7 +290,6 @@ const RegisterScreen = () => {
             style={[styles.registerButton, loading && styles.disabledButton]}
             onPress={() => {
               console.log('🖱️ Bouton inscription cliqué !');
-              showSuccess('🖱️ Bouton cliqué !');
               handleRegister();
             }}
             disabled={loading}

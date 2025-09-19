@@ -19,7 +19,7 @@ const WelcomeScreen = () => {
     {
       icon: 'ticket-outline',
       title: 'Publiez vos billets',
-      description: 'Proposez vos billets en échange ou en don',
+  description: 'Proposez vos billets en échange',
     },
     {
       icon: 'search-outline',
