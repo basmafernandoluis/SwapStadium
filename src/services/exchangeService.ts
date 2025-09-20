@@ -2,6 +2,7 @@ import firebase from 'firebase/app';
 import { firestore } from './firebase';
 import { AuthService } from './authService';
 import { TicketService } from './ticketService';
+import { NotificationService } from './notificationService';
 
 // Types d'échange
 export type ExchangeRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'completed';
@@ -381,6 +382,16 @@ export class ExchangeService {
 				}
 				throw we;
 			}
+			// Notification: informer le propriétaire du billet cible (toUser)
+			try {
+				await NotificationService.add({
+					toUserId: request.toUserId,
+					type: 'exchange_request',
+					title: 'Nouvelle demande d\'échange',
+					body: `${fromTicket.match?.homeTeam || ''} vs ${fromTicket.match?.awayTeam || ''} • Un utilisateur a demandé un échange`,
+					data: { requestId: docRef!.id, fromTicketId, toTicketId },
+				});
+			} catch (ne) { console.warn('⚠️ Notification createRequest échec', ne); }
 			return { success: true, request: { ...request, id: docRef.id } };
 		} catch (error) {
 			console.error('❌ ExchangeService - Erreur création demande:', error);
@@ -548,6 +559,16 @@ export class ExchangeService {
 				console.warn('⚠️ ExchangeService.accept - échec annulation autres demandes:', e);
 			}
 
+			// Notifications post-acceptation: prévenir le demandeur d\'une acceptation
+			try {
+				await NotificationService.add({
+					toUserId: (result as any).fromUserId,
+					type: 'exchange_accepted',
+					title: 'Votre demande d\'échange a été acceptée',
+					body: 'Le propriétaire a accepté votre demande. Ouvrez l\'échange pour continuer.',
+					data: { requestId },
+				});
+			} catch (ne) { console.warn('⚠️ Notification accept échec', ne); }
 			return { success: true, request: this.mapRaw(result), cancelledCount };
 		} catch (error) {
 			console.error('❌ ExchangeService - Erreur acceptation:', error);
@@ -661,11 +682,41 @@ export class ExchangeService {
 	}
 
 	static async reject(requestId: string): Promise<ExchangeRequestResult> {
-		return this.updateStatus(requestId, 'rejected');
+		const res = await this.updateStatus(requestId, 'rejected');
+		// Notifier le demandeur si succès
+		try {
+			if (res.success && res.request) {
+				await NotificationService.add({
+					toUserId: res.request.fromUserId,
+					type: 'exchange_rejected',
+					title: 'Votre demande d\'échange a été rejetée',
+					body: 'Le propriétaire a décliné votre demande.',
+					data: { requestId },
+				});
+			}
+		} catch (ne) { console.warn('⚠️ Notification reject échec', ne); }
+		return res;
 	}
 
 	static async cancel(requestId: string): Promise<ExchangeRequestResult> {
-		return this.updateStatus(requestId, 'cancelled');
+		const res = await this.updateStatus(requestId, 'cancelled');
+		// Notifier l'autre partie si succès
+		try {
+			if (res.success && res.request) {
+				const currentUser = AuthService.getCurrentUser();
+				if (currentUser) {
+					const target = res.request.fromUserId === currentUser.uid ? res.request.toUserId : res.request.fromUserId;
+					await NotificationService.add({
+						toUserId: target,
+						type: 'exchange_cancelled',
+						title: 'Demande d\'échange annulée',
+						body: 'La demande a été annulée par l\'autre utilisateur.',
+						data: { requestId },
+					});
+				}
+			}
+		} catch (ne) { console.warn('⚠️ Notification cancel échec', ne); }
+		return res;
 	}
 
 			// Marque l'échange comme terminé et met fin au cycle: met à jour la demande et les deux billets

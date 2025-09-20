@@ -17,6 +17,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from '../hooks/useTranslation';
 import { TicketService } from '../services/ticketService';
+import { NotificationService } from '../services/notificationService';
+import { ExchangeService } from '../services/exchangeService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 // Utilisation du type Ticket provenant du service pour éviter les divergences
 import { Ticket as ServiceTicket } from '../services/ticketService';
 import { RootStackParamList } from '../navigation/AppNavigator';
@@ -29,6 +32,8 @@ const HomeScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredTickets, setFilteredTickets] = useState<ServiceTicket[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const lastSeenRef = React.useRef<number>(0);
   
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { user, signOut } = useAuth();
@@ -87,6 +92,44 @@ const HomeScreen = () => {
     handleSearch(searchQuery);
   }, [recentTickets]);
 
+  useEffect(() => {
+    // Subscribe to unread notifications for header badge
+    const unsub = NotificationService.subscribeUnreadCount((count) => setUnreadCount(count));
+    // Fallback: also compute from exchange streams in case Firestore notifications are unavailable
+    let unsubIn: Function | null = null;
+    let unsubOut: Function | null = null;
+    (async () => {
+      const u = (user as any)?.uid || (user as any)?.id;
+      if (!u) return;
+      try {
+        const raw = await AsyncStorage.getItem(`notif:lastSeen:${u}`);
+        lastSeenRef.current = raw ? parseInt(raw, 10) : 0;
+      } catch {}
+      const recompute = (incoming: any[] | null, outgoing: any[] | null) => {
+        const inc = (incoming || []) as any[];
+        const out = (outgoing || []) as any[];
+        let derived = 0;
+        const lastSeen = lastSeenRef.current || 0;
+        inc.forEach((r: any) => {
+          const st = (r.status || 'pending').toLowerCase();
+          if (st === 'pending' && (new Date(r.createdAt).getTime() > lastSeen)) derived++;
+          if (st === 'cancelled' && (new Date(r.updatedAt).getTime() > lastSeen)) derived++;
+          if (st === 'accepted' && (new Date(r.updatedAt).getTime() > lastSeen)) derived++;
+        });
+        out.forEach((r: any) => {
+          const st = (r.status || 'pending').toLowerCase();
+          if (st === 'rejected' && (new Date(r.updatedAt).getTime() > lastSeen)) derived++;
+          if (st === 'accepted' && (new Date(r.updatedAt).getTime() > lastSeen)) derived++;
+        });
+        // Prefer stored count when > 0, else use derived
+        setUnreadCount(prev => prev > 0 ? prev : derived);
+      };
+      try { unsubIn = ExchangeService.subscribeIncoming((reqs)=> recompute(reqs, null)); } catch {}
+      try { unsubOut = ExchangeService.subscribeOutgoing((reqs)=> recompute(null, reqs)); } catch {}
+    })();
+    return () => { try { unsub(); } catch {} try { unsubIn && (unsubIn as any)(); } catch {} try { unsubOut && (unsubOut as any)(); } catch {} };
+  }, []);
+
   const QuickActionCard = ({ icon, title, subtitle, onPress, color }: any) => (
     <TouchableOpacity style={[styles.actionCard, { borderLeftColor: color }]} onPress={onPress}>
       <View style={styles.actionHeader}>
@@ -141,9 +184,14 @@ const HomeScreen = () => {
             <>
               <TouchableOpacity
                 onPress={() => navigation.navigate('Notifications' as never)}
-                style={styles.iconButton}
+                style={[styles.iconButton, { position: 'relative' }]}
               >
                 <Ionicons name="notifications-outline" size={24} color="#666" />
+                {unreadCount > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                  </View>
+                )}
               </TouchableOpacity>
               
               {/* Bouton de déconnexion */}
@@ -402,6 +450,23 @@ const styles = StyleSheet.create({
   iconButton: {
     padding: 8,
     borderRadius: 20,
+  },
+  badge: {
+    position: 'absolute',
+    right: 2,
+    top: 2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#E53935',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '700',
   },
   profileButton: {
     padding: 8,

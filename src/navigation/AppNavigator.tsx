@@ -39,7 +39,7 @@ export type RootStackParamList = {
   Search: undefined;
   AddTicket: undefined;
   MyTickets: undefined;
-  Exchanges?: undefined; // Ajout pour cohérence avec l'onglet Exchanges
+  Exchanges?: { focusRequestId?: string } | undefined; // permet de cibler une demande depuis une notification
   TicketDetails: { ticketId: string };
   // Legacy Exchange routes removed
   Profile: undefined;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, ScrollView, SectionList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
+import { useNavigation, NavigationProp, useRoute, RouteProp } from '@react-navigation/native';
 import { ExchangeService, ExchangeRequest } from '../../services/exchangeService';
 import { AuthService } from '../../services/authService';
 import { TicketService, Ticket } from '../../services/ticketService';
@@ -15,6 +15,7 @@ interface DecoratedExchange extends ExchangeRequest { fromTitle?: string; toTitl
 
 const ExchangesScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Exchanges'>>();
   const { user } = useAuth();
   const myUid = (user as any)?.uid || (user as any)?.id || AuthService.getCurrentUser()?.uid || null;
   const { showError, showSuccess } = useGlobalToast();
@@ -31,6 +32,8 @@ const ExchangesScreen: React.FC = () => {
   const [detailsFromTicket, setDetailsFromTicket] = useState<Ticket | null>(null);
   const [detailsToTicket, setDetailsToTicket] = useState<Ticket | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const incomingRef = useRef<DecoratedExchange[]>([]);
   const outgoingRef = useRef<DecoratedExchange[]>([]);
   const rawCounterpartsRef = useRef<Record<string, { email?: string; phone?: string; whatsapp?: string }>>({});
@@ -136,6 +139,37 @@ const ExchangesScreen: React.FC = () => {
     const timer = setTimeout(() => setLoading(false), 250);
     return () => { unsubIn(); unsubOut(); clearTimeout(timer); };
   }, [user, recomputeAndDecorate]);
+
+  // Handle focusRequestId from navigation params
+  const listRef = useRef<SectionList<any>>(null);
+  useEffect(() => {
+    const target = route?.params?.focusRequestId;
+    if (target) setFocusId(target);
+  }, [route?.params?.focusRequestId]);
+
+  useEffect(() => {
+    if (!focusId) return;
+    // Find index and scroll
+    const all = [
+      { key: 'incoming', data: incoming },
+      { key: 'outgoing', data: outgoing },
+    ];
+    let sectionIndex = -1;
+    let itemIndex = -1;
+    for (let s = 0; s < all.length; s++) {
+      const idx = all[s].data.findIndex((r) => r.id === focusId);
+      if (idx >= 0) { sectionIndex = s; itemIndex = idx; break; }
+    }
+    if (sectionIndex >= 0 && itemIndex >= 0) {
+      try {
+        listRef.current?.scrollToLocation({ sectionIndex, itemIndex, animated: true, viewPosition: 0.3 });
+        setHighlightId(focusId);
+        // Auto-clear highlight after a few seconds
+        const t = setTimeout(() => setHighlightId(null), 3500);
+        return () => clearTimeout(t);
+      } catch {}
+    }
+  }, [focusId, incoming, outgoing]);
 
   // Fetch raw counterpart contacts for completed items to power quick actions
   useEffect(() => {
@@ -567,9 +601,21 @@ const ExchangesScreen: React.FC = () => {
   return (
     <View style={{flex:1}}>
       <SectionList
+        ref={listRef}
         sections={sections as any}
         keyExtractor={(item)=> item.id!}
-        renderItem={renderReq}
+        renderItem={(props)=>{
+          const el = renderReq(props);
+          // Inject highlight style if this is the focused item
+          const item = props.item as DecoratedExchange;
+          const isHighlighted = !!highlightId && item.id === highlightId;
+          if (!isHighlighted) return el;
+          return (
+            <View style={{borderWidth:2, borderColor:'#fde047', borderRadius:12, padding:2}}>
+              {el}
+            </View>
+          );
+        }}
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHeader}>
             <Ionicons

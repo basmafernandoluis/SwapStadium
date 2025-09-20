@@ -16,6 +16,7 @@ import { RootStackParamList } from '../../navigation/AppNavigator';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { AuthService } from '../../services/authService';
 import { TicketService } from '../../services/ticketService';
+import { NotificationService } from '../../services/notificationService';
 
 const ProfileScreen = () => {
   const { user, signOut } = useAuth();
@@ -27,6 +28,7 @@ const ProfileScreen = () => {
   const [whatsapp, setWhatsapp] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [miniStats, setMiniStats] = useState<{ userTickets: number; totalTickets: number; loading: boolean }>({ userTickets: 0, totalTickets: 0, loading: true });
+  const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
     (async () => {
@@ -53,6 +55,11 @@ const ProfileScreen = () => {
     };
     loadStats();
   }, [user]);
+
+  useEffect(() => {
+    const unsub = NotificationService.subscribeUnreadCount((n)=> setUnreadCount(n));
+    return () => { try { unsub(); } catch {} };
+  }, []);
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -270,7 +277,7 @@ const ProfileScreen = () => {
         
         <ProfileItem
           icon="notifications-outline"
-          title="Notifications"
+          title={`Notifications${unreadCount > 0 ? ` (${unreadCount})` : ''}`}
           subtitle="Gérer les notifications"
           onPress={() => navigation.navigate('Notifications')}
         />
