@@ -2,5 +2,36 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true
-  }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "index.ts",
+    "App.tsx"
+  ],
+  "exclude": [
+    "archive/**",
+    "asyncStorageShim.js",
+    "asyncStoragePolyfill.js",
+    // Exclude legacy/test screens and hooks
+    "src/screens/SignupTestScreen.tsx",
+    "src/screens/NavigationTestScreen.tsx",
+    "src/screens/FirebaseTestScreen.tsx",
+    // Exclude unused legacy ticket screens
+    "src/screens/tickets/TicketListScreen.tsx",
+    "src/screens/tickets/TicketDetailsScreen.tsx",
+    // Exclude experimental/universal Firebase v10 services not used in app
+    "src/services/firebaseUniversal.ts",
+    "src/services/firebaseV10.ts",
+    "src/services/firebaseV10Clean.ts",
+    // Exclude legacy ticket service variants
+    "src/services/ticketServiceNew.ts",
+    "src/services/ticketServiceOld.ts",
+    "src/services/ticketServiceV10.ts",
+    // Exclude polyfills that are JS or legacy
+    "src/polyfills/**",
+    "src/utils/reactNativePolyfill.js",
+    "src/utils/asyncStoragePolyfill.ts",
+    "src/utils/reactNativeShim.ts"
+  ]
 }

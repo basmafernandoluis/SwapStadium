@@ -165,4 +165,4 @@ export class NotificationService {
   }
 }
 
-export default NotificationService;
+// Removed default export to avoid duplicate export issues with tooling

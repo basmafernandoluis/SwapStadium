@@ -75,7 +75,7 @@ const NavigationTestScreen = () => {
     console.log('🔍 Debug Auth State:', {
       user: user,
       userEmail: user?.email,
-      userId: user?.id,
+  userId: (user as any)?.uid || (user as any)?.id,
       userDisplayName: user?.displayName,
     });
     

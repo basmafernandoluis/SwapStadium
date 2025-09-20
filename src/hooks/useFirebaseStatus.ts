@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { auth, db } from '../services/firebase';
+import { auth, firestore as db } from '../services/firebase';
 import { AuthService } from '../services/authService';
 
 interface FirebaseStatus {

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@latest/schema.json",
+  "workspaces": {
+    ".": {
+      "ignore": [
+        "archive/**",
+        "android/**",
+        "node_modules/**"
+      ]
+    }
+  }
+}

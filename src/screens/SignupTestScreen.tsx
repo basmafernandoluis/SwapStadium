@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthService } from '../services/authService';
-import { auth, db } from '../services/firebase';
+import { auth, firestore as db } from '../services/firebase';
 
 interface TestResult {
   name: string;
@@ -96,7 +96,7 @@ const SignupTestScreen = () => {
       const duration = Date.now() - startTime;
       updateLastTest({
         status: 'success',
-        message: `Inscription réussie - ID: ${userData.id}`,
+  message: `Inscription réalisée`,
         duration,
       });
       return true;
@@ -131,12 +131,12 @@ const SignupTestScreen = () => {
     });
 
     try {
-      const userData = await AuthService.signIn(testData.email, testData.password);
+  const userData = await AuthService.signIn(testData.email, testData.password);
       
       const duration = Date.now() - startTime;
       updateLastTest({
         status: 'success',
-        message: `Connexion réussie - Utilisateur: ${userData.displayName}`,
+  message: `Connexion réussie`,
         duration,
       });
       return true;
