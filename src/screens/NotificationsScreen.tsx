@@ -204,6 +204,8 @@ const NotificationsScreen = () => {
               ? 'close-circle'
               : item.type === 'exchange_cancelled'
               ? 'alert-circle'
+              : item.type === 'exchange_completed'
+              ? 'checkmark-done'
               : 'notifications'
           }
           size={22}

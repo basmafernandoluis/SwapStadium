@@ -674,7 +674,26 @@ export class ExchangeService {
 				console.warn('⚠️ ExchangeService.acceptWithSelection - échec annulation autres demandes:', e);
 			}
 
-			return { success: true, request: this.mapRaw(result), cancelledCount };
+						// Notifier les deux parties qu'une demande a été acceptée
+						try {
+							await NotificationService.add({
+								toUserId: (result as any).fromUserId,
+								type: 'exchange_accepted',
+								title: 'Votre demande d\'échange a été acceptée',
+								body: 'Le propriétaire a accepté votre demande. Ouvrez l\'échange pour continuer.',
+								data: { requestId },
+							});
+						} catch (ne) { console.warn('⚠️ Notification acceptWithSelection (to fromUser) échec', ne); }
+						try {
+							await NotificationService.add({
+								toUserId: (result as any).toUserId,
+								type: 'exchange_accepted',
+								title: 'Vous avez accepté une demande d\'échange',
+								body: 'L\'échange est maintenant en attente de confirmation des deux parties.',
+								data: { requestId },
+							});
+						} catch (ne) { console.warn('⚠️ Notification acceptWithSelection (to toUser) échec', ne); }
+						return { success: true, request: this.mapRaw(result), cancelledCount };
 		} catch (error) {
 			console.error('❌ ExchangeService - Erreur acceptation avec sélection:', error);
 			return { success: false, error: (error as any)?.message || 'Erreur acceptation' };
@@ -757,12 +776,31 @@ export class ExchangeService {
 							tx.update(reqRef, { status: 'completed', updatedAt: nowTs });
 							tx.update(fromTicketRef, { status: 'completed', updatedAt: nowTs });
 							tx.update(toTicketRef, { status: 'completed', updatedAt: nowTs });
-							return { id: snap.id, ...data, status: 'completed', updatedAt: nowTs, ...newFlags };
+													return { id: snap.id, ...data, status: 'completed', updatedAt: nowTs, ...newFlags };
 						}
 						return { id: snap.id, ...data, updatedAt: nowTs, ...newFlags };
 					});
 
-								return { success: true, request: this.mapRaw(result) };
+																	// Notifications post-completion
+																	try {
+																		await NotificationService.add({
+																			toUserId: (result as any).fromUserId,
+																			type: 'exchange_completed',
+																			title: 'Échange finalisé',
+																			body: 'Félicitations, votre échange est terminé !',
+																			data: { requestId },
+																		});
+																	} catch (ne) { console.warn('⚠️ Notification complete (fromUser) échec', ne); }
+																	try {
+																		await NotificationService.add({
+																			toUserId: (result as any).toUserId,
+																			type: 'exchange_completed',
+																			title: 'Échange finalisé',
+																			body: 'Félicitations, votre échange est terminé !',
+																			data: { requestId },
+																		});
+																	} catch (ne) { console.warn('⚠️ Notification complete (toUser) échec', ne); }
+																	return { success: true, request: this.mapRaw(result) };
 				} catch (error) {
 					console.error('❌ ExchangeService - Erreur completion:', error);
 					return { success: false, error: (error as any)?.message || 'Erreur finalisation' };
@@ -801,11 +839,33 @@ export class ExchangeService {
 								tx.update(reqRef, { status: 'completed', updatedAt: nowTs });
 								tx.update(fromTicketRef, { status: 'completed', updatedAt: nowTs });
 								tx.update(toTicketRef, { status: 'completed', updatedAt: nowTs });
-								return { id: snap.id, ...data, status: 'completed', ...flags, updatedAt: nowTs };
+																return { id: snap.id, ...data, status: 'completed', ...flags, updatedAt: nowTs };
 							}
 							return { id: snap.id, ...data, ...flags, updatedAt: nowTs };
 						});
-						return { success: true, request: this.mapRaw(result) };
+												const mapped = this.mapRaw(result);
+												// Notifications si finalisé
+												if (mapped.status === 'completed') {
+													try {
+														await NotificationService.add({
+															toUserId: mapped.fromUserId,
+															type: 'exchange_completed',
+															title: 'Échange finalisé',
+															body: 'Félicitations, votre échange est terminé !',
+															data: { requestId },
+														});
+													} catch (ne) { console.warn('⚠️ Notification confirmComplete (fromUser) échec', ne); }
+													try {
+														await NotificationService.add({
+															toUserId: mapped.toUserId,
+															type: 'exchange_completed',
+															title: 'Échange finalisé',
+															body: 'Félicitations, votre échange est terminé !',
+															data: { requestId },
+														});
+													} catch (ne) { console.warn('⚠️ Notification confirmComplete (toUser) échec', ne); }
+												}
+												return { success: true, request: mapped };
 					} catch (error) {
 						console.error('❌ ExchangeService - Erreur confirmComplete:', error);
 						return { success: false, error: (error as any)?.message || 'Erreur de confirmation' };

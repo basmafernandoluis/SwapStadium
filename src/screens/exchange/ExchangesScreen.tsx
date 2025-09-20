@@ -81,9 +81,18 @@ const ExchangesScreen: React.FC = () => {
     // Décoration unique
     const decorated = await decorate(allRaw);
     if (version !== versionRef.current) return; // abandon si plus récent arrivé
-    // Split stablement
-    const inc = decorated.filter(r => my && r.toUserId === my).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    const out = decorated.filter(r => my && r.fromUserId === my).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    // Split stablement + tri par statut puis par date (updatedAt desc)
+    const prio: Record<string, number> = { pending: 0, accepted: 1, completed: 2, rejected: 3, cancelled: 4 };
+    const cmp = (a: DecoratedExchange, b: DecoratedExchange) => {
+      const pa = prio[a.status] ?? 99;
+      const pb = prio[b.status] ?? 99;
+      if (pa !== pb) return pa - pb;
+      const ua = new Date(a.updatedAt as any).getTime();
+      const ub = new Date(b.updatedAt as any).getTime();
+      return ub - ua;
+    };
+    const inc = decorated.filter(r => my && r.toUserId === my).sort(cmp);
+    const out = decorated.filter(r => my && r.fromUserId === my).sort(cmp);
     const sameKey = (x: DecoratedExchange) => [
       x.id,
       x.status,
@@ -368,7 +377,11 @@ const ExchangesScreen: React.FC = () => {
             <Ionicons name="swap-horizontal" size={16} color="#2196F3" style={{marginVertical:4}} />
             <Text style={styles.reqTitle} numberOfLines={1}>{item.toTitle || item.toTicketId}</Text>
           </View>
-          <View style={[styles.statusBadge, {backgroundColor: item.status==='pending'? '#FFB300': (item.status==='accepted' || item.status==='completed') ? '#4CAF50' : '#9E9E9E'}]}>
+          <View style={[styles.statusBadge, {backgroundColor:
+            item.status==='pending'? '#FFB300' :
+            item.status==='accepted'? '#0EA5E9' :
+            item.status==='completed'? '#16A34A' :
+            item.status==='rejected'? '#EF4444' : '#9CA3AF'}]}>
             <Text style={styles.statusText}>{item.status}</Text>
           </View>
         </View>

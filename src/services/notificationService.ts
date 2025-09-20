@@ -7,6 +7,7 @@ export type NotificationType =
   | 'exchange_rejected'
   | 'exchange_cancelled'
   | 'exchange_accepted'
+  | 'exchange_completed'
   | 'system';
 
 export interface AppNotification {
