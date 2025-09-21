@@ -20,6 +20,7 @@ import { ExchangeService } from '../../services/exchangeService';
 import { firestore } from '../../services/firebase';
 import { Ticket as TicketType } from '../../types';
 import { RootStackParamList } from '../../navigation/AppNavigator';
+import { colors } from '../../theme';
 
 type TicketDetailsRouteProp = RouteProp<RootStackParamList, 'TicketDetails'>;
 
@@ -500,10 +501,10 @@ const TicketDetailsScreenV2 = () => {
 
   const getStatusColor = (status: string) => {
     const s = (status || '').toLowerCase();
-    if (s === 'active') return '#4CAF50';
-    if (s === 'completed' || s === 'exchanged') return '#2196F3';
-    if (s === 'expired' || s === 'cancelled') return '#9E9E9E';
-    return '#9E9E9E';
+    if (s === 'active') return colors.success;
+    if (s === 'completed' || s === 'exchanged') return colors.primary;
+    if (s === 'expired' || s === 'cancelled') return colors.status.cancelled;
+    return colors.status.cancelled;
   };
 
   const getStatusText = (status: string) => {
@@ -518,7 +519,7 @@ const TicketDetailsScreenV2 = () => {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#2196F3" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Chargement...</Text>
       </View>
     );
@@ -527,7 +528,7 @@ const TicketDetailsScreenV2 = () => {
   if (!ticket) {
     return (
       <View style={styles.centerContainer}>
-        <Ionicons name="alert-circle" size={64} color="#ccc" />
+        <Ionicons name="alert-circle" size={64} color={colors.border} />
         <Text style={styles.errorText}>Billet introuvable</Text>
       </View>
     );
@@ -636,7 +637,7 @@ const TicketDetailsScreenV2 = () => {
         <View style={styles.infoCard}>
           <View style={styles.userInfo}>
             <View style={styles.userAvatar}>
-              <Ionicons name="person" size={32} color="#2196F3" />
+              <Ionicons name="person" size={32} color={colors.primary} />
             </View>
             <View style={styles.userDetails}>
               <Text style={styles.userName}>{ticket.userName}</Text>
@@ -658,9 +659,9 @@ const TicketDetailsScreenV2 = () => {
               disabled={openingExchangeSelector}
             >
               {openingExchangeSelector ? (
-                <ActivityIndicator size="small" color="#2196F3" />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Ionicons name="swap-horizontal" size={20} color="#2196F3" />
+                <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
               )}
               <Text style={styles.secondaryButtonText}>
                 {openingExchangeSelector ? 'Ouverture…' : "Demander l'échange"}
@@ -671,7 +672,7 @@ const TicketDetailsScreenV2 = () => {
           {currentExchangeId && (
             <View style={styles.contactActions}>
               <View style={styles.exchangeStatusRow}>
-                <Ionicons name="time" size={16} color="#555" />
+                <Ionicons name="time" size={16} color={colors.textSecondary} />
                 <Text style={styles.exchangeStatusText}>Statut échange: {currentExchangeStatus || '...'}</Text>
                 {currentExchangeStatus === 'pending' && (
                   <TouchableOpacity onPress={async ()=>{ 
@@ -729,7 +730,7 @@ const TicketDetailsScreenV2 = () => {
               {(currentExchangeStatus === 'accepted' || currentExchangeStatus === 'completed') && (
                 <View style={styles.confirmBanner}>
                   <View style={styles.confirmHeader}>
-                    <Ionicons name="shield-checkmark" size={18} color="#0ea5e9" />
+                    <Ionicons name="shield-checkmark" size={18} color={colors.status.accepted} />
                     <Text style={styles.confirmTitle}>{currentExchangeStatus === 'completed' ? "Échange finalisé" : "Confirmation en 2 étapes"}</Text>
                   </View>
                   {(() => {
@@ -739,35 +740,35 @@ const TicketDetailsScreenV2 = () => {
                     return (
                       <>
                         <View style={[styles.confirmStep, myDone && styles.confirmStepDone]}>
-                          <Ionicons name={myDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={myDone ? '#16a34a' : '#64748b'} />
+                          <Ionicons name={myDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={myDone ? colors.success : colors.textSecondary} />
                           <Text style={[styles.confirmStepText, myDone && styles.confirmStepTextDone]}>Votre confirmation {myDone ? '(confirmée)' : '(en attente)'}</Text>
                         </View>
                         <View style={[styles.confirmStep, otherDone && styles.confirmStepDone]}>
-                          <Ionicons name={otherDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={otherDone ? '#16a34a' : '#64748b'} />
+                          <Ionicons name={otherDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={otherDone ? colors.success : colors.textSecondary} />
                           <Text style={[styles.confirmStepText, otherDone && styles.confirmStepTextDone]}>Confirmation de l'autre partie {otherDone ? '(confirmée)' : '(en attente)'}</Text>
                         </View>
                         {!!selectedFromTicketId && (
                           <View style={styles.confirmStep}>
-                            <Ionicons name="pricetag" size={16} color="#0369a1" />
+                            <Ionicons name="pricetag" size={16} color={colors.info} />
                             <Text style={styles.confirmStepText}>Billet choisi par le destinataire: <Text style={{fontWeight:'700'}}>{selectedFromTitle || selectedFromTicketId}</Text></Text>
                           </View>
                         )}
                         {currentExchangeStatus === 'completed' && counterpartRawContact && (
                           <View style={{flexDirection:'row', gap: 10, marginTop: 8, flexWrap:'wrap'}}>
                             {counterpartRawContact.email && (
-                              <TouchableOpacity onPress={() => openEmail(counterpartRawContact.email)} style={[styles.contactQuickBtn, {backgroundColor:'#1e3a8a'}]}>
+                              <TouchableOpacity onPress={() => openEmail(counterpartRawContact.email)} style={[styles.contactQuickBtn, {backgroundColor: colors.primaryDark}]}>
                                 <Ionicons name="mail" size={14} color="#fff" />
                                 <Text style={styles.contactQuickBtnText}>Email</Text>
                               </TouchableOpacity>
                             )}
                             {(counterpartRawContact.phone || counterpartRawContact.whatsapp) && (
-                              <TouchableOpacity onPress={() => openCall(counterpartRawContact.phone || counterpartRawContact.whatsapp)} style={[styles.contactQuickBtn, {backgroundColor:'#064e3b'}]}>
+                              <TouchableOpacity onPress={() => openCall(counterpartRawContact.phone || counterpartRawContact.whatsapp)} style={[styles.contactQuickBtn, {backgroundColor: colors.success}]}>
                                 <Ionicons name="call" size={14} color="#fff" />
                                 <Text style={styles.contactQuickBtnText}>Appeler</Text>
                               </TouchableOpacity>
                             )}
                             {(counterpartRawContact.phone || counterpartRawContact.whatsapp) && (
-                              <TouchableOpacity onPress={() => openWhatsApp(counterpartRawContact.phone || null, counterpartRawContact.whatsapp || null)} style={[styles.contactQuickBtn, {backgroundColor:'#065f46'}]}>
+                              <TouchableOpacity onPress={() => openWhatsApp(counterpartRawContact.phone || null, counterpartRawContact.whatsapp || null)} style={[styles.contactQuickBtn, {backgroundColor: colors.success}]}>
                                 <Ionicons name="logo-whatsapp" size={14} color="#fff" />
                                 <Text style={styles.contactQuickBtnText}>WhatsApp</Text>
                               </TouchableOpacity>
@@ -791,13 +792,13 @@ const TicketDetailsScreenV2 = () => {
                 <>
                   {contactRequested && !contactShared && (
                     <TouchableOpacity style={styles.contactButton} onPress={handleShareContact}>
-                      <Ionicons name="share-social" size={16} color="#059669" />
+                      <Ionicons name="share-social" size={16} color={colors.success} />
                       <Text style={styles.contactButtonText}>Partager contact</Text>
                     </TouchableOpacity>
                   )}
                   {contactShared && (
                     <View style={styles.contactInfo}>
-                      <Ionicons name="shield-checkmark" size={16} color="#059669" />
+                      <Ionicons name="shield-checkmark" size={16} color={colors.success} />
                       <Text style={styles.contactSharedText}>Coordonnées partagées</Text>
                     </View>
                   )}
@@ -807,7 +808,7 @@ const TicketDetailsScreenV2 = () => {
           )}
 
           <TouchableOpacity style={styles.reportButton} onPress={handleReport}>
-            <Ionicons name="flag" size={16} color="#F44336" />
+            <Ionicons name="flag" size={16} color={colors.error} />
             <Text style={styles.reportButtonText}>Signaler</Text>
           </TouchableOpacity>
         </View>
@@ -843,19 +844,19 @@ const TicketDetailsScreenV2 = () => {
               ))}
             </ScrollView>
             <View style={{marginTop: 8}}>
-              <Text style={{fontSize:13,color:'#374151',marginBottom:4}}>Message (optionnel) au propriétaire</Text>
+              <Text style={{fontSize:13,color:colors.textSecondary,marginBottom:4}}>Message (optionnel) au propriétaire</Text>
               <TextInput
                 value={requestMessage}
                 onChangeText={setRequestMessage}
                 placeholder="Votre message..."
-                placeholderTextColor="#9CA3AF"
+                placeholderTextColor={colors.textSecondary}
                 multiline
-                style={{minHeight:60, backgroundColor:'#F3F4F6', borderRadius:8, padding:10, color:'#111'}}
+                style={{minHeight:60, backgroundColor: colors.background, borderRadius:8, padding:10, color: colors.textPrimary}}
               />
             </View>
             <View style={styles.modalActions}>
-              <TouchableOpacity onPress={() => setSelectFromVisible(false)} style={[styles.secondaryButton,{ borderColor:'#999' }] }>
-                <Text style={[styles.secondaryButtonText, { color: '#444' }]}>Annuler</Text>
+              <TouchableOpacity onPress={() => setSelectFromVisible(false)} style={[styles.secondaryButton,{ borderColor: colors.textSecondary }] }>
+                <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>Annuler</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.primaryButton, { opacity: selectedFromId ? 1 : 0.5 }]}
@@ -884,7 +885,7 @@ const TicketDetailsScreenV2 = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   modalOverlay: {
     flex: 1,
@@ -892,7 +893,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end'
   },
   modalCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     padding: 16,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
@@ -901,29 +902,29 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8
   },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#111', marginBottom: 10 },
+  modalTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textPrimary, marginBottom: 10 },
   ticketOption: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 8,
     borderRadius: 10,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: colors.background,
     marginBottom: 8
   },
-  ticketOptionSelected: { borderWidth: 2, borderColor: '#2196F3', backgroundColor: '#eef6ff' },
-  ticketOptionTitle: { fontSize: 15, fontWeight: '700', color: '#111' },
-  ticketOptionSub: { fontSize: 12, color: '#555', marginTop: 2 },
+  ticketOptionSelected: { borderWidth: 2, borderColor: colors.primary, backgroundColor: '#eef6ff' },
+  ticketOptionTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+  ticketOptionSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   radio: {
     width: 18,
     height: 18,
     borderRadius: 9,
     borderWidth: 2,
-    borderColor: '#999',
-    backgroundColor: 'white',
+    borderColor: colors.textSecondary,
+    backgroundColor: colors.surface,
     marginLeft: 12
   },
-  radioSelected: { borderColor: '#2196F3', backgroundColor: '#2196F3' },
+  radioSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
   modalActions: { flexDirection: 'row', gap: 12, marginTop: 10 },
   centerContainer: {
     flex: 1,
@@ -934,24 +935,24 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
   },
   errorText: {
     marginTop: 10,
     fontSize: 18,
-    color: '#666',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   header: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.border,
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 10,
   },
   statusBadge: {
@@ -966,10 +967,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   categoryContainer: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.border,
   },
   categoryBadge: {
     flexDirection: 'row',
@@ -987,17 +988,17 @@ const styles = StyleSheet.create({
   },
   section: {
     marginTop: 10,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     padding: 20,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 15,
   },
   infoCard: {
-    backgroundColor: '#f8f9fa',
+    backgroundColor: colors.background,
     borderRadius: 10,
     padding: 15,
   },
@@ -1010,12 +1011,12 @@ const styles = StyleSheet.create({
     borderColor: '#bae6fd'
   },
   confirmHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
-  confirmTitle: { fontSize: 14, fontWeight: '700', color: '#0c4a6e' },
+  confirmTitle: { fontSize: 14, fontWeight: '700', color: colors.info },
   confirmStep: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   confirmStepDone: { },
-  confirmStepText: { fontSize: 12, color: '#334155' },
-  confirmStepTextDone: { color: '#065f46', fontWeight: '700' },
-  confirmHint: { marginTop: 6, fontSize: 11, color: '#475569' },
+  confirmStepText: { fontSize: 12, color: colors.textSecondary },
+  confirmStepTextDone: { color: colors.success, fontWeight: '700' },
+  confirmHint: { marginTop: 6, fontSize: 11, color: colors.textSecondary },
   contactActions: {
     marginTop: 12,
     width: '100%',
@@ -1032,7 +1033,7 @@ const styles = StyleSheet.create({
   },
   contactButtonText: {
     marginLeft: 8,
-    color: '#1d4ed8',
+    color: colors.primary,
     fontWeight: '600'
   },
   contactInfo: {
@@ -1046,7 +1047,7 @@ const styles = StyleSheet.create({
   },
   contactSharedText: {
     marginLeft: 8,
-    color: '#047857',
+    color: colors.success,
     fontWeight: '600'
   },
   contactQuickBtn: {
@@ -1070,19 +1071,19 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     fontWeight: '500',
   },
   infoValue: {
     fontSize: 14,
-    color: '#333',
+    color: colors.textPrimary,
     fontWeight: '600',
     flex: 1,
     textAlign: 'right',
   },
   descriptionText: {
     fontSize: 14,
-    color: '#333',
+    color: colors.textPrimary,
     lineHeight: 20,
   },
   userInfo: {
@@ -1104,7 +1105,7 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 4,
   },
   ratingContainer: {
@@ -1113,7 +1114,7 @@ const styles = StyleSheet.create({
   },
   ratingText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginLeft: 4,
   },
   actionsSection: {
@@ -1121,7 +1122,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1135,9 +1136,9 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   secondaryButton: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: '#2196F3',
+    borderColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1145,7 +1146,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   secondaryButtonText: {
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 16,
     fontWeight: 'bold',
     marginLeft: 8,
@@ -1157,25 +1158,25 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   reportButtonText: {
-    color: '#F44336',
+    color: colors.error,
     fontSize: 14,
     marginLeft: 4,
   },
   footer: {
     padding: 20,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: colors.border,
   },
   footerText: {
     fontSize: 12,
-    color: '#999',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: 4,
   },
   exchangeStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  exchangeStatusText: { fontSize: 12, color: '#444', flex: 1 },
-  cancelLink: { color: '#b91c1c', fontSize: 12, fontWeight: '600' },
+  exchangeStatusText: { fontSize: 12, color: colors.textSecondary, flex: 1 },
+  cancelLink: { color: colors.error, fontSize: 12, fontWeight: '600' },
 });
 
 export default TicketDetailsScreenV2;

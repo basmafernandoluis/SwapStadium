@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '../theme';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from '../hooks/useTranslation';
 import { TicketService } from '../services/ticketService';
@@ -168,13 +169,13 @@ const HomeScreen = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="white" />
+      <StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
       
       {/* Header avec logo et bouton profil */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.logoContainer}>
-            <Ionicons name="football" size={32} color="#2196F3" />
+            <Ionicons name="football" size={32} color={colors.primary} />
             <Text style={styles.logoText}>SwapStadium</Text>
           </View>
         </View>
@@ -186,7 +187,7 @@ const HomeScreen = () => {
                 onPress={() => navigation.navigate('Notifications' as never)}
                 style={[styles.iconButton, { position: 'relative' }]}
               >
-                <Ionicons name="notifications-outline" size={24} color="#666" />
+                <Ionicons name="notifications-outline" size={24} color={colors.iconDefault} />
                 {unreadCount > 0 && (
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -221,7 +222,7 @@ const HomeScreen = () => {
                 }}
                 style={styles.iconButton}
               >
-                <Ionicons name="log-out-outline" size={24} color="#666" />
+                <Ionicons name="log-out-outline" size={24} color={colors.iconDefault} />
               </TouchableOpacity>
             </>
           )}
@@ -237,7 +238,7 @@ const HomeScreen = () => {
                 </Text>
               </View>
             ) : (
-              <Ionicons name="person-outline" size={24} color="#2196F3" />
+              <Ionicons name="person-outline" size={24} color={colors.primary} />
             )}
           </TouchableOpacity>
         </View>
@@ -266,7 +267,7 @@ const HomeScreen = () => {
                 onPress={() => navigation.navigate('Login' as never)}
               >
                 <Text style={styles.loginPromptText}>Connectez-vous pour accéder à toutes les fonctionnalités</Text>
-                <Ionicons name="arrow-forward" size={16} color="#2196F3" />
+                <Ionicons name="arrow-forward" size={16} color={colors.primary} />
               </TouchableOpacity>
             </>
           )}
@@ -276,7 +277,7 @@ const HomeScreen = () => {
         <View style={styles.searchSection}>
           <Text style={styles.sectionTitle}>Recherche rapide</Text>
           <View style={styles.searchContainer}>
-            <Ionicons name="search" size={20} color="#666" style={styles.searchIcon} />
+            <Ionicons name="search" size={20} color={colors.iconDefault} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
               placeholder="Rechercher par équipe, stade ou compétition..."
@@ -289,7 +290,7 @@ const HomeScreen = () => {
                 onPress={() => handleSearch('')}
                 style={styles.clearButton}
               >
-                <Ionicons name="close-circle" size={20} color="#999" />
+                <Ionicons name="close-circle" size={20} color={colors.iconDefault} />
               </TouchableOpacity>
             )}
           </View>
@@ -332,14 +333,14 @@ const HomeScreen = () => {
                 icon="add-circle"
                 title={t('tickets.addTicket')}
                 subtitle="Publiez votre billet"
-                color="#4CAF50"
+                color={colors.success}
                 onPress={() => navigation.navigate('AddTicket' as never)}
               />
               <QuickActionCard
                 icon="swap-horizontal"
                 title={t('exchange.myExchanges')}
                 subtitle="Gérez vos échanges"
-                color="#FF9800"
+                color={colors.accent}
                 onPress={() => navigation.navigate('Exchanges' as never)}
               />
             </View>
@@ -369,7 +370,7 @@ const HomeScreen = () => {
             </View>
           ) : (
             <View style={styles.emptyContainer}>
-              <Ionicons name="ticket-outline" size={48} color="#ccc" />
+              <Ionicons name="ticket-outline" size={48} color={colors.border} />
               <Text style={styles.emptyText}>
                 {searchQuery ? 'Aucun billet trouvé pour cette recherche' : 'Aucun billet disponible'}
               </Text>
@@ -390,19 +391,19 @@ const HomeScreen = () => {
           <Text style={styles.sectionTitle}>Conseils de sécurité</Text>
           <View style={styles.warningContainer}>
             <View style={styles.warningCard}>
-              <Ionicons name="shield-checkmark" size={20} color="#4CAF50" />
+              <Ionicons name="shield-checkmark" size={20} color={colors.success} />
               <Text style={styles.warningText}>
                 {t('warnings.meetInPublic')}
               </Text>
             </View>
             <View style={styles.warningCard}>
-              <Ionicons name="eye" size={20} color="#2196F3" />
+              <Ionicons name="eye" size={20} color={colors.primary} />
               <Text style={styles.warningText}>
                 {t('warnings.verifyTickets')}
               </Text>
             </View>
             <View style={styles.warningCard}>
-              <Ionicons name="ban" size={20} color="#F44336" />
+              <Ionicons name="ban" size={20} color={colors.error} />
               <Text style={styles.warningText}>
                 {t('warnings.noFinancialTransaction')}
               </Text>
@@ -417,16 +418,16 @@ const HomeScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.border,
     paddingTop: 50, // For status bar
   },
   headerLeft: {
@@ -444,7 +445,7 @@ const styles = StyleSheet.create({
   logoText: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#2196F3',
+    color: colors.primary,
     marginLeft: 8,
   },
   iconButton: {
@@ -458,7 +459,7 @@ const styles = StyleSheet.create({
     minWidth: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#E53935',
+    backgroundColor: colors.badge,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
@@ -475,7 +476,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -489,32 +490,32 @@ const styles = StyleSheet.create({
   },
   welcomeSection: {
     padding: 20,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     marginBottom: 10,
   },
   welcomeText: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 5,
   },
   welcomeSubtext: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 15,
   },
   loginPrompt: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f0f8ff',
+    backgroundColor: '#E8F4FF',
     padding: 12,
     borderRadius: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#2196F3',
+    borderLeftColor: colors.primary,
   },
   loginPromptText: {
     flex: 1,
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 14,
     marginRight: 8,
   },
@@ -528,20 +529,20 @@ const styles = StyleSheet.create({
   },
   guestModeText: {
     flex: 1,
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 12,
     marginLeft: 6,
     fontStyle: 'italic',
   },
   searchSection: {
     padding: 20,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     marginBottom: 10,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f8f8',
+    backgroundColor: colors.background,
     borderRadius: 25,
     paddingHorizontal: 15,
     paddingVertical: 12,
@@ -553,7 +554,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#333',
+    color: colors.textPrimary,
   },
   clearButton: {
     padding: 5,
@@ -564,22 +565,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   quickFilter: {
-    backgroundColor: '#e3f2fd',
+    backgroundColor: '#E8F4FF',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#2196F3',
+    borderColor: colors.primary,
   },
   quickFilterText: {
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 12,
     fontWeight: '500',
   },
   userName: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
   },
   notificationButton: {
     padding: 8,
@@ -588,12 +589,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingHorizontal: 20,
     paddingVertical: 15,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
   },
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 15,
   },
   sectionHeader: {
@@ -603,7 +604,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   seeAllText: {
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -611,7 +612,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   actionCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     padding: 20,
     borderRadius: 10,
     borderLeftWidth: 4,
@@ -633,17 +634,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     marginLeft: 10,
-    color: '#333',
+    color: colors.textPrimary,
   },
   actionSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
   },
   ticketsContainer: {
     gap: 10,
   },
   ticketCard: {
-    backgroundColor: '#fafafa',
+    backgroundColor: colors.surface,
     padding: 15,
     borderRadius: 10,
     shadowColor: '#000',
@@ -664,18 +665,18 @@ const styles = StyleSheet.create({
   matchTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     flex: 1,
   },
   // Catégories masquées pour le moment
   stadiumText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 4,
   },
   dateText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 8,
   },
   seatInfo: {
@@ -685,7 +686,7 @@ const styles = StyleSheet.create({
   },
   seatText: {
     fontSize: 13,
-    color: '#888',
+    color: colors.textSecondary,
   },
   userRating: {
     flexDirection: 'row',
@@ -693,7 +694,7 @@ const styles = StyleSheet.create({
   },
   ratingText: {
     fontSize: 12,
-    color: '#666',
+    color: colors.textSecondary,
     marginLeft: 2,
   },
   loadingContainer: {
@@ -701,7 +702,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   loadingText: {
-    color: '#666',
+    color: colors.textSecondary,
     fontSize: 16,
   },
   emptyContainer: {
@@ -710,7 +711,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: 10,
-    color: '#666',
+    color: colors.textSecondary,
     fontSize: 16,
     textAlign: 'center',
   },
@@ -719,7 +720,7 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   clearSearchText: {
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 14,
     textAlign: 'center',
   },
@@ -729,7 +730,7 @@ const styles = StyleSheet.create({
   warningCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fafafa',
+    backgroundColor: colors.surface,
     padding: 15,
     borderRadius: 8,
     shadowColor: '#000',
@@ -745,7 +746,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 10,
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
   },
 });
 

@@ -16,6 +16,7 @@ import { useGlobalToast } from '../../contexts/ToastContext';
 import { TicketService, Ticket as ServiceTicket } from '../../services/ticketService';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import GuestPrompt from '../../components/GuestPrompt';
+import { colors } from '../../theme';
 
 const MyTicketsScreen = () => {
   const { t } = useTranslation();
@@ -57,10 +58,10 @@ const MyTicketsScreen = () => {
 
   const getStatusColor = (status: string) => {
     const s = (status || '').toLowerCase();
-    if (s === 'active') return '#4CAF50';
-    if (s === 'completed' || s === 'exchanged') return '#2196F3';
-    if (s === 'expired' || s === 'cancelled') return '#9E9E9E';
-    return '#9E9E9E';
+    if (s === 'active') return colors.success;
+    if (s === 'completed' || s === 'exchanged') return colors.primary;
+    if (s === 'expired' || s === 'cancelled') return colors.status.cancelled;
+    return colors.status.cancelled;
   };
 
   const getStatusText = (status: string) => {
@@ -116,7 +117,7 @@ const MyTicketsScreen = () => {
         <Text style={styles.createdText}>
           Créé le {new Date(ticket.createdAt).toLocaleDateString('fr-FR')}
         </Text>
-        <Ionicons name="chevron-forward" size={20} color="#666" />
+        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
       </View>
     </TouchableOpacity>
   );
@@ -124,7 +125,7 @@ const MyTicketsScreen = () => {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#2196F3" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Chargement de vos billets...</Text>
       </View>
     );
@@ -146,7 +147,7 @@ const MyTicketsScreen = () => {
     <View style={styles.container}>
       {tickets.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="ticket-outline" size={80} color="#ccc" />
+          <Ionicons name="ticket-outline" size={80} color={colors.border} />
           <Text style={styles.emptyTitle}>Aucun billet</Text>
           <Text style={styles.emptySubtitle}>
             Vous n'avez pas encore publié de billets
@@ -185,7 +186,7 @@ const MyTicketsScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   centerContainer: {
     flex: 1,
@@ -195,7 +196,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 10,
-    color: '#666',
+    color: colors.textSecondary,
     fontSize: 16,
   },
   header: {
@@ -203,15 +204,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 20,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
   },
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
   },
   addButtonSmall: {
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     borderRadius: 20,
     width: 40,
     height: 40,
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   ticketCard: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     borderRadius: 10,
     padding: 15,
     marginBottom: 15,
@@ -249,7 +250,7 @@ const styles = StyleSheet.create({
   matchTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 5,
   },
   statusBadge: {
@@ -278,23 +279,23 @@ const styles = StyleSheet.create({
   },
   stadiumText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 2,
   },
   dateText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
   },
   seatInfo: {
     marginBottom: 8,
   },
   seatText: {
     fontSize: 13,
-    color: '#888',
+    color: colors.textSecondary,
   },
   descriptionText: {
     fontSize: 14,
-    color: '#555',
+    color: colors.textSecondary,
     lineHeight: 18,
     marginBottom: 8,
     fontStyle: 'italic',
@@ -306,11 +307,11 @@ const styles = StyleSheet.create({
     marginTop: 5,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
+    borderTopColor: colors.border,
   },
   createdText: {
     fontSize: 12,
-    color: '#999',
+    color: colors.textSecondary,
   },
   emptyContainer: {
     flex: 1,
@@ -321,18 +322,18 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginTop: 20,
   },
   emptySubtitle: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 10,
     marginBottom: 30,
   },
   addButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     padding: 15,

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { NotificationService, AppNotification } from '../services/notificationService';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/AppNavigator';
+import { colors } from '../theme';
 import { ExchangeService, ExchangeRequest } from '../services/exchangeService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthService } from '../services/authService';
@@ -209,7 +210,7 @@ const NotificationsScreen = () => {
               : 'notifications'
           }
           size={22}
-          color={item.read ? '#666' : '#2196F3'}
+          color={item.read ? colors.textSecondary : colors.primary}
         />
       </View>
       <View style={styles.cardBody}>
@@ -237,7 +238,7 @@ const NotificationsScreen = () => {
           </TouchableOpacity>
         </View>
         <View style={styles.emptyContainer}>
-          <Ionicons name="notifications-outline" size={80} color="#ccc" />
+          <Ionicons name="notifications-outline" size={80} color={colors.border} />
           <Text style={styles.emptyTitle}>Aucune notification</Text>
           <Text style={styles.emptySubtitle}>Vos notifications apparaîtront ici</Text>
         </View>
@@ -267,7 +268,7 @@ const NotificationsScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   headerRow: {
     flexDirection: 'row',
@@ -275,12 +276,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.border,
   },
   markAll: {
-    color: '#2196F3',
+    color: colors.primary,
     fontWeight: '600',
   },
   emptyContainer: {
@@ -292,19 +293,19 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginTop: 20,
   },
   emptySubtitle: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 10,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     padding: 12,
     borderRadius: 10,
     marginBottom: 10,
@@ -316,7 +317,7 @@ const styles = StyleSheet.create({
   },
   cardUnread: {
     borderLeftWidth: 4,
-    borderLeftColor: '#2196F3',
+    borderLeftColor: colors.primary,
   },
   cardIconWrap: {
     width: 28,
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    color: '#222',
+    color: colors.textPrimary,
   },
   bold: {
     fontWeight: '700',
@@ -337,18 +338,18 @@ const styles = StyleSheet.create({
   cardText: {
     marginTop: 2,
     fontSize: 13,
-    color: '#555',
+    color: colors.textSecondary,
   },
   cardDate: {
     marginTop: 6,
     fontSize: 11,
-    color: '#888',
+    color: colors.textSecondary,
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     marginLeft: 8,
     marginTop: 6,
   },

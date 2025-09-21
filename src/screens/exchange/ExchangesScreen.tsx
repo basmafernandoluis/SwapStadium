@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, ActivityIndicator, Modal, ScrollView, SectionList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '../../theme';
 import { useNavigation, NavigationProp, useRoute, RouteProp } from '@react-navigation/native';
 import { ExchangeService, ExchangeRequest } from '../../services/exchangeService';
 import { AuthService } from '../../services/authService';
@@ -120,7 +121,11 @@ const ExchangesScreen: React.FC = () => {
     }
   }, [decorate]);
   useEffect(() => {
-    if (!user) return;
+    if (!user || !myUid) {
+      // En mode invité, pas d'abonnements et pas de spinner bloquant
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const unsubIn = ExchangeService.subscribeIncoming((reqs) => {
       // rafraîchir map + set des ids
@@ -374,14 +379,14 @@ const ExchangesScreen: React.FC = () => {
         <View style={styles.rowBetween}>
           <View style={{flex:1}}>
             <Text style={styles.reqTitle} numberOfLines={1}>{item.selectedFromTitle || item.fromTitle || item.fromTicketId}</Text>
-            <Ionicons name="swap-horizontal" size={16} color="#2196F3" style={{marginVertical:4}} />
+            <Ionicons name="swap-horizontal" size={16} color={colors.primary} style={{marginVertical:4}} />
             <Text style={styles.reqTitle} numberOfLines={1}>{item.toTitle || item.toTicketId}</Text>
           </View>
           <View style={[styles.statusBadge, {backgroundColor:
-            item.status==='pending'? '#FFB300' :
-            item.status==='accepted'? '#0EA5E9' :
-            item.status==='completed'? '#16A34A' :
-            item.status==='rejected'? '#EF4444' : '#9CA3AF'}]}>
+            item.status==='pending'? colors.status.pending :
+            item.status==='accepted'? colors.status.accepted :
+            item.status==='completed'? colors.status.completed :
+            item.status==='rejected'? colors.status.rejected : colors.status.cancelled}]}>
             <Text style={styles.statusText}>{item.status}</Text>
           </View>
         </View>
@@ -391,10 +396,10 @@ const ExchangesScreen: React.FC = () => {
           <View style={styles.actionsRow}>
             {isIncoming && item.status === 'pending' && (
               <>
-                <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#4CAF50'}]} onPress={()=>openSelectForAccept(item)}>
+                <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.success}]} onPress={()=>openSelectForAccept(item)}>
                   <Text style={styles.smallBtnText}>Accepter</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#F44336'}]} onPress={()=>actOn('reject', item.id!)}>
+                <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.error}]} onPress={()=>actOn('reject', item.id!)}>
                   <Text style={styles.smallBtnText}>Refuser</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#374151'}]} onPress={()=>openDetails(item)}>
@@ -414,7 +419,7 @@ const ExchangesScreen: React.FC = () => {
                     <Text style={styles.smallBtnText}>Annuler</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#1976D2'}]} onPress={async ()=>{
+                <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.primaryDark}]} onPress={async ()=>{
                   try { 
                     console.log(`[DEBUG][ExchangesScreen] Confirming exchange ${item.id}`);
                     const res = await (ExchangeService as any).confirmComplete?.(item.id!); 
@@ -454,7 +459,7 @@ const ExchangesScreen: React.FC = () => {
         {item.status === 'accepted' && (
           <View style={styles.confirmBanner}>
             <View style={styles.confirmHeader}>
-              <Ionicons name="shield-checkmark" size={18} color="#0ea5e9" />
+              <Ionicons name="shield-checkmark" size={18} color={colors.status.accepted} />
               <Text style={styles.confirmTitle}>Confirmation en 2 étapes</Text>
             </View>
             {(() => {
@@ -464,16 +469,16 @@ const ExchangesScreen: React.FC = () => {
               return (
                 <>
                   <View style={styles.confirmRow}>
-                    <Ionicons name={myDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={myDone ? '#16a34a' : '#64748b'} />
+                    <Ionicons name={myDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={myDone ? colors.success : colors.textSecondary} />
                     <Text style={[styles.confirmText, myDone && styles.confirmTextDone]}>Votre confirmation {myDone ? '(confirmée)' : '(en attente)'}</Text>
                   </View>
                   <View style={styles.confirmRow}>
-                    <Ionicons name={otherDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={otherDone ? '#16a34a' : '#64748b'} />
+                    <Ionicons name={otherDone ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={otherDone ? colors.success : colors.textSecondary} />
                     <Text style={[styles.confirmText, otherDone && styles.confirmTextDone]}>Confirmation de l'autre partie {otherDone ? '(confirmée)' : '(en attente)'}</Text>
                   </View>
                   {!!item.selectedFromTicketId && (
                     <View style={styles.confirmRow}>
-                      <Ionicons name="pricetag" size={16} color="#0369a1" />
+                      <Ionicons name="pricetag" size={16} color={colors.primaryDark} />
                       <Text style={styles.confirmText}>Billet choisi par le destinataire: <Text style={{fontWeight:'700'}}>{item.selectedFromTitle || item.selectedFromTicketId}</Text></Text>
                     </View>
                   )}
@@ -487,7 +492,7 @@ const ExchangesScreen: React.FC = () => {
         {item.status === 'completed' && (
           <View style={styles.confirmBanner}>
             <View style={styles.confirmHeader}>
-              <Ionicons name="checkmark-done" size={18} color="#16a34a" />
+              <Ionicons name="checkmark-done" size={18} color={colors.success} />
               <Text style={styles.confirmTitle}>Échange finalisé - Contacts disponibles !</Text>
             </View>
             {(() => {
@@ -535,20 +540,20 @@ const ExchangesScreen: React.FC = () => {
                   {/* Messages d'état */}
                   {isRawLoading && (
                     <View style={{flexDirection:'row', alignItems:'center', marginBottom:6}}>
-                      <ActivityIndicator size="small" color="#2196F3" />
-                      <Text style={{marginLeft:8, fontSize:12, color:'#666'}}>Chargement des coordonnées...</Text>
+                      <ActivityIndicator size="small" color={colors.primary} />
+                      <Text style={{marginLeft:8, fontSize:12, color: colors.textSecondary}}>Chargement des coordonnées...</Text>
                     </View>
                   )}
                   {!isRawLoading && !raw?.email && !raw?.phone && !raw?.whatsapp && !counterpart?.emailMasked && !counterpart?.phoneMasked && (
                     <View>
-                      <Text style={{fontSize:12, color:'#DC2626', fontStyle:'italic'}}>Aucune coordonnée disponible pour ce contact.</Text>
-                      <Text style={{fontSize:11, color:'#6B7280', marginTop:4}}>💡 Encouragez votre partenaire à remplir son profil pour faciliter le contact !</Text>
+                      <Text style={{fontSize:12, color: colors.error, fontStyle:'italic'}}>Aucune coordonnée disponible pour ce contact.</Text>
+                      <Text style={{fontSize:11, color: colors.textSecondary, marginTop:4}}>💡 Encouragez votre partenaire à remplir son profil pour faciliter le contact !</Text>
                     </View>
                   )}
                   {!isRawLoading && raw?.email && (!raw?.phone && !raw?.whatsapp) && !counterpart?.phoneMasked && (
                     <View>
-                      <Text style={{fontSize:12, color:'#F59E0B', fontStyle:'italic'}}>📱 Numéro de téléphone non renseigné par ce contact.</Text>
-                      <Text style={{fontSize:11, color:'#6B7280', marginTop:4}}>Vous pouvez le contacter par email en attendant.</Text>
+                      <Text style={{fontSize:12, color: colors.warning, fontStyle:'italic'}}>📱 Numéro de téléphone non renseigné par ce contact.</Text>
+                      <Text style={{fontSize:11, color: colors.textSecondary, marginTop:4}}>Vous pouvez le contacter par email en attendant.</Text>
                     </View>
                   )}
 
@@ -578,15 +583,11 @@ const ExchangesScreen: React.FC = () => {
             })()}
           </View>
         )}
-        {!myUid && <Text style={{marginTop:6,color:'#a00',fontSize:11}}>Non connecté: actions cachées</Text>}
-        {myUid && !(isIncoming || isOutgoing) && <Text style={{marginTop:6,color:'#a00',fontSize:11}}>Note: cette demande ne vous appartient pas (uid: {myUid?.slice?.(0,6)}…)</Text>}
+  {!myUid && <Text style={{marginTop:6,color: colors.error,fontSize:11}}>Non connecté: actions cachées</Text>}
+  {myUid && !(isIncoming || isOutgoing) && <Text style={{marginTop:6,color: colors.error,fontSize:11}}>Note: cette demande ne vous appartient pas (uid: {myUid?.slice?.(0,6)}…)</Text>}
       </View>
     );
   };
-
-  if (loading) return (
-    <View style={styles.center}> <ActivityIndicator size="large" color="#2196F3" /> <Text style={styles.loading}>Chargement échanges...</Text></View>
-  );
 
   // Mode invité - incitation à se connecter
   if (!user || !myUid) {
@@ -606,13 +607,17 @@ const ExchangesScreen: React.FC = () => {
     );
   }
 
+  if (loading) return (
+    <View style={styles.center}> <ActivityIndicator size="large" color={colors.primary} /> <Text style={styles.loading}>Chargement échanges...</Text></View>
+  );
+
   const sections = [
     { key: 'incoming', data: incoming },
     { key: 'outgoing', data: outgoing },
   ];
 
   return (
-    <View style={{flex:1}}>
+    <View style={{flex:1, backgroundColor: colors.background}}>
       <SectionList
         ref={listRef}
         sections={sections as any}
@@ -624,7 +629,7 @@ const ExchangesScreen: React.FC = () => {
           const isHighlighted = !!highlightId && item.id === highlightId;
           if (!isHighlighted) return el;
           return (
-            <View style={{borderWidth:2, borderColor:'#fde047', borderRadius:12, padding:2}}>
+            <View style={{borderWidth:2, borderColor: colors.warning, borderRadius:12, padding:2}}>
               {el}
             </View>
           );
@@ -634,10 +639,10 @@ const ExchangesScreen: React.FC = () => {
             <Ionicons
               name={section.key === 'incoming' ? 'arrow-down-circle' : 'arrow-up-circle'}
               size={18}
-              color={section.key === 'incoming' ? '#2563eb' : '#0ea5e9'}
+              color={section.key === 'incoming' ? colors.primaryDark : colors.status.accepted}
               style={{marginRight:8}}
             />
-            <Text style={{fontSize:14,fontWeight:'700',color:'#333', marginRight:8}}>
+            <Text style={{fontSize:14,fontWeight:'700',color: colors.textPrimary, marginRight:8}}>
               {section.key === 'incoming' ? 'Entrantes' : 'Sortantes'}
             </Text>
             <View style={styles.countBadge}><Text style={styles.countBadgeText}>{section.data.length}</Text></View>
@@ -657,26 +662,26 @@ const ExchangesScreen: React.FC = () => {
               <View style={{gap:8}}>
                 {detailsLoading && (
                   <View style={{alignItems:'center', paddingVertical:8}}>
-                    <ActivityIndicator color="#2196F3" />
-                    <Text style={{fontSize:12,color:'#6b7280',marginTop:4}}>Chargement des billets…</Text>
+                    <ActivityIndicator color={colors.primary} />
+                    <Text style={{fontSize:12,color: colors.textSecondary,marginTop:4}}>Chargement des billets…</Text>
                   </View>
                 )}
                 {/* Billet du demandeur */}
                 <Text style={styles.reqTitle}>Billet du demandeur</Text>
                 {detailsFromTicket ? (
-                  <View style={{backgroundColor:'#f8fafc', padding:10, borderRadius:8}}>
-                    <Text style={{fontSize:14,fontWeight:'700',color:'#111'}}>{detailsFromTicket.title}</Text>
-                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                  <View style={{backgroundColor: colors.background, padding:10, borderRadius:8}}>
+                    <Text style={{fontSize:14,fontWeight:'700',color: colors.textPrimary}}>{detailsFromTicket.title}</Text>
+                    <Text style={{fontSize:12,color: colors.textSecondary, marginTop:2}}>
                       {detailsFromTicket.match.homeTeam} vs {detailsFromTicket.match.awayTeam} • {detailsFromTicket.match.competition}
                     </Text>
-                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                    <Text style={{fontSize:12,color: colors.textSecondary, marginTop:2}}>
                       {new Date(detailsFromTicket.match.date).toLocaleDateString('fr-FR')} • {detailsFromTicket.match.stadium}
                     </Text>
-                    <Text style={{fontSize:12,color:'#111', marginTop:6}}>
+                    <Text style={{fontSize:12,color: colors.textPrimary, marginTop:6}}>
                       Section {detailsFromTicket.currentSeat.section} • Rangée {detailsFromTicket.currentSeat.row} • Place {String((detailsFromTicket.currentSeat as any).number)}
                     </Text>
                     {!!detailsFromTicket.desiredSeat && (
-                      <Text style={{fontSize:12,color:'#4b5563', marginTop:2}}>
+                      <Text style={{fontSize:12,color: colors.textSecondary, marginTop:2}}>
                         Souhaite: Section {detailsFromTicket.desiredSeat.section} • Rangée {detailsFromTicket.desiredSeat.row} • Place {String((detailsFromTicket.desiredSeat as any).number)}
                       </Text>
                     )}
@@ -685,24 +690,24 @@ const ExchangesScreen: React.FC = () => {
                   <Text style={styles.message}>{detailsFor.selectedFromTitle || detailsFor.fromTitle || detailsFor.fromTicketId}</Text>
                 )}
 
-                <Ionicons name="swap-horizontal" size={16} color="#2196F3" style={{marginVertical:6, alignSelf:'center'}} />
+                <Ionicons name="swap-horizontal" size={16} color={colors.primary} style={{marginVertical:6, alignSelf:'center'}} />
 
                 {/* Billet cible */}
                 <Text style={styles.reqTitle}>Billet cible</Text>
                 {detailsToTicket ? (
-                  <View style={{backgroundColor:'#f8fafc', padding:10, borderRadius:8}}>
-                    <Text style={{fontSize:14,fontWeight:'700',color:'#111'}}>{detailsToTicket.title}</Text>
-                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                  <View style={{backgroundColor: colors.background, padding:10, borderRadius:8}}>
+                    <Text style={{fontSize:14,fontWeight:'700',color: colors.textPrimary}}>{detailsToTicket.title}</Text>
+                    <Text style={{fontSize:12,color: colors.textSecondary, marginTop:2}}>
                       {detailsToTicket.match.homeTeam} vs {detailsToTicket.match.awayTeam} • {detailsToTicket.match.competition}
                     </Text>
-                    <Text style={{fontSize:12,color:'#374151', marginTop:2}}>
+                    <Text style={{fontSize:12,color: colors.textSecondary, marginTop:2}}>
                       {new Date(detailsToTicket.match.date).toLocaleDateString('fr-FR')} • {detailsToTicket.match.stadium}
                     </Text>
-                    <Text style={{fontSize:12,color:'#111', marginTop:6}}>
+                    <Text style={{fontSize:12,color: colors.textPrimary, marginTop:6}}>
                       Section {detailsToTicket.currentSeat.section} • Rangée {detailsToTicket.currentSeat.row} • Place {String((detailsToTicket.currentSeat as any).number)}
                     </Text>
                     {!!detailsToTicket.desiredSeat && (
-                      <Text style={{fontSize:12,color:'#4b5563', marginTop:2}}>
+                      <Text style={{fontSize:12,color: colors.textSecondary, marginTop:2}}>
                         Souhaite: Section {detailsToTicket.desiredSeat.section} • Rangée {detailsToTicket.desiredSeat.row} • Place {String((detailsToTicket.desiredSeat as any).number)}
                       </Text>
                     )}
@@ -713,22 +718,22 @@ const ExchangesScreen: React.FC = () => {
                 {!!detailsFor.message && (
                   <>
                     <Text style={styles.reqTitle}>Message du demandeur</Text>
-                    <View style={{backgroundColor:'#f3f4f6',padding:10,borderRadius:8}}>
-                      <Text style={{fontSize:13,color:'#374151'}}>{detailsFor.message}</Text>
+                    <View style={{backgroundColor: colors.background,padding:10,borderRadius:8}}>
+                      <Text style={{fontSize:13,color: colors.textSecondary}}>{detailsFor.message}</Text>
                     </View>
                   </>
                 )}
                 <Text style={styles.date}>Créée le {new Date(detailsFor.createdAt).toLocaleDateString('fr-FR')}</Text>
                 <View style={{flexDirection:'row', gap: 12, marginTop: 6}}>
-                  <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#9E9E9E'}]} onPress={()=>setDetailsVisible(false)}>
+                  <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.status.cancelled}]} onPress={()=>setDetailsVisible(false)}>
                     <Text style={styles.smallBtnText}>Fermer</Text>
                   </TouchableOpacity>
                   {detailsFor.toUserId === myUid && detailsFor.status==='pending' && (
                     <>
-                      <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#4CAF50'}]} onPress={()=>{ setDetailsVisible(false); openSelectForAccept(detailsFor); }}>
+                      <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.success}]} onPress={()=>{ setDetailsVisible(false); openSelectForAccept(detailsFor); }}>
                         <Text style={styles.smallBtnText}>Accepter</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#F44336'}]} onPress={()=>{ setDetailsVisible(false); actOn('reject', detailsFor.id!); }}>
+                      <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.error}]} onPress={()=>{ setDetailsVisible(false); actOn('reject', detailsFor.id!); }}>
                         <Text style={styles.smallBtnText}>Refuser</Text>
                       </TouchableOpacity>
                     </>
@@ -757,10 +762,10 @@ const ExchangesScreen: React.FC = () => {
               ))}
             </ScrollView>
             <View style={{flexDirection:'row', gap: 12, marginTop: 10}}>
-              <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#9E9E9E'}]} onPress={()=>setSelectVisible(false)}>
+              <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.status.cancelled}]} onPress={()=>setSelectVisible(false)}>
                 <Text style={styles.smallBtnText}>Annuler</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#4CAF50', opacity: selectedFromId?1:0.5}]} disabled={!selectedFromId} onPress={confirmAcceptWithSelection}>
+              <TouchableOpacity style={[styles.smallBtn, {backgroundColor: colors.success, opacity: selectedFromId?1:0.5}]} disabled={!selectedFromId} onPress={confirmAcceptWithSelection}>
                 <Text style={styles.smallBtnText}>Confirmer</Text>
               </TouchableOpacity>
             </View>
@@ -773,30 +778,30 @@ const ExchangesScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   center:{flex:1,alignItems:'center',justifyContent:'center',padding:24},
-  loading:{marginTop:8,color:'#555'},
+  loading:{marginTop:8,color: colors.textSecondary},
   list:{padding:16},
-  sectionTitle:{fontSize:18,fontWeight:'700',marginVertical:12,color:'#333'},
+  sectionTitle:{fontSize:18,fontWeight:'700',marginVertical:12,color: colors.textPrimary},
   sectionHeader:{flexDirection:'row',alignItems:'center',marginTop:12,marginBottom:6},
-  countBadge:{backgroundColor:'#e5e7eb',borderRadius:10,paddingHorizontal:8,paddingVertical:2},
-  countBadgeText:{fontSize:12,color:'#111',fontWeight:'700'},
-  empty:{fontSize:14,color:'#777',marginBottom:12},
-  reqCard:{backgroundColor:'white',padding:14,borderRadius:10,marginBottom:12,shadowColor:'#000',shadowOpacity:0.06,shadowOffset:{width:0,height:2},shadowRadius:4,elevation:2},
+  countBadge:{backgroundColor: colors.border,borderRadius:10,paddingHorizontal:8,paddingVertical:2},
+  countBadgeText:{fontSize:12,color: colors.textPrimary,fontWeight:'700'},
+  empty:{fontSize:14,color: colors.textSecondary,marginBottom:12},
+  reqCard:{backgroundColor: colors.surface,padding:14,borderRadius:10,marginBottom:12,shadowColor:'#000',shadowOpacity:0.06,shadowOffset:{width:0,height:2},shadowRadius:4,elevation:2},
   rowBetween:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start'},
-  reqTitle:{fontSize:14,fontWeight:'600',color:'#333'},
+  reqTitle:{fontSize:14,fontWeight:'600',color: colors.textPrimary},
   statusBadge:{paddingHorizontal:10,paddingVertical:4,borderRadius:12},
   statusText:{color:'white',fontSize:12,fontWeight:'600',textTransform:'capitalize'},
-  message:{marginTop:6,fontSize:12,color:'#555'},
-  date:{marginTop:6,fontSize:11,color:'#888'}
+  message:{marginTop:6,fontSize:12,color: colors.textSecondary},
+  date:{marginTop:6,fontSize:11,color: colors.textSecondary}
   ,actionsRow:{flexDirection:'row',marginTop:10,gap:8}
   ,smallBtn:{paddingVertical:6,paddingHorizontal:12,borderRadius:6}
   ,smallBtnText:{color:'white',fontSize:12,fontWeight:'600'}
   ,confirmBanner:{marginTop:8,backgroundColor:'#f0f9ff',borderRadius:10,padding:12,borderWidth:1,borderColor:'#bae6fd'}
   ,confirmHeader:{flexDirection:'row',alignItems:'center',marginBottom:8}
-  ,confirmTitle:{fontSize:14,fontWeight:'700',color:'#0c4a6e',marginLeft:6}
+  ,confirmTitle:{fontSize:14,fontWeight:'700',color: colors.info,marginLeft:6}
   ,confirmRow:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4}
-  ,confirmText:{fontSize:12,color:'#334155'}
-  ,confirmTextDone:{color:'#065f46',fontWeight:'700'}
-  ,confirmHint:{marginTop:6,fontSize:11,color:'#475569'}
+  ,confirmText:{fontSize:12,color: colors.textSecondary}
+  ,confirmTextDone:{color: colors.success,fontWeight:'700'}
+  ,confirmHint:{marginTop:6,fontSize:11,color: colors.textSecondary}
   ,qBtn:{flexDirection:'row',alignItems:'center',paddingVertical:8,paddingHorizontal:12,borderRadius:8}
   ,qBtnText:{color:'#fff',fontSize:12,fontWeight:'700',marginLeft:6}
 });
@@ -805,12 +810,12 @@ export default ExchangesScreen;
 
 const mstyles = StyleSheet.create({
   overlay:{flex:1,backgroundColor:'rgba(0,0,0,0.35)',justifyContent:'flex-end'},
-  card:{backgroundColor:'white',padding:16,borderTopLeftRadius:16,borderTopRightRadius:16,shadowColor:'#000',shadowOpacity:0.2,shadowRadius:8,elevation:8},
-  title:{fontSize:18,fontWeight:'700',color:'#111',marginBottom:8},
-  option:{flexDirection:'row',alignItems:'center',paddingVertical:12,paddingHorizontal:8,borderRadius:10,backgroundColor:'#f8f9fa',marginBottom:8},
-  optionSelected:{borderWidth:2,borderColor:'#2196F3',backgroundColor:'#eef6ff'},
-  optTitle:{fontSize:15,fontWeight:'700',color:'#111'},
-  optSub:{fontSize:12,color:'#555',marginTop:2},
-  radio:{width:18,height:18,borderRadius:9,borderWidth:2,borderColor:'#999',backgroundColor:'white',marginLeft:12},
-  radioSel:{borderColor:'#2196F3',backgroundColor:'#2196F3'}
+  card:{backgroundColor: colors.surface,padding:16,borderTopLeftRadius:16,borderTopRightRadius:16,shadowColor:'#000',shadowOpacity:0.2,shadowRadius:8,elevation:8},
+  title:{fontSize:18,fontWeight:'700',color: colors.textPrimary,marginBottom:8},
+  option:{flexDirection:'row',alignItems:'center',paddingVertical:12,paddingHorizontal:8,borderRadius:10,backgroundColor: colors.background,marginBottom:8},
+  optionSelected:{borderWidth:2,borderColor: colors.primary,backgroundColor:'#eef6ff'},
+  optTitle:{fontSize:15,fontWeight:'700',color: colors.textPrimary},
+  optSub:{fontSize:12,color: colors.textSecondary,marginTop:2},
+  radio:{width:18,height:18,borderRadius:9,borderWidth:2,borderColor: colors.textSecondary,backgroundColor: colors.surface,marginLeft:12},
+  radioSel:{borderColor: colors.primary,backgroundColor: colors.primary}
 });

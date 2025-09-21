@@ -13,6 +13,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/AppNavigator';
+import { colors } from '../../theme';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { AuthService } from '../../services/authService';
 import { TicketService } from '../../services/ticketService';
@@ -92,7 +93,7 @@ const ProfileScreen = () => {
   const ProfileItem = ({ icon, title, subtitle, onPress, showArrow = true }: any) => (
     <TouchableOpacity style={styles.profileItem} onPress={onPress}>
       <View style={styles.profileItemLeft}>
-        <Ionicons name={icon} size={24} color="#2196F3" />
+  <Ionicons name={icon} size={24} color={colors.primary} />
         <View style={styles.profileItemTexts}>
           <Text style={styles.profileItemTitle}>{title}</Text>
           {subtitle && <Text style={styles.profileItemSubtitle}>{subtitle}</Text>}
@@ -108,7 +109,7 @@ const ProfileScreen = () => {
         /* Mode invité - Écran de connexion */
         <View style={styles.guestContainer}>
           <View style={styles.guestHeader}>
-            <Ionicons name="person-outline" size={80} color="#ccc" />
+            <Ionicons name="person-outline" size={80} color={colors.border} />
             <Text style={styles.guestTitle}>Rejoignez SwapStadium</Text>
             <Text style={styles.guestSubtitle}>
               Créez votre profil pour accéder à toutes les fonctionnalités
@@ -117,19 +118,19 @@ const ProfileScreen = () => {
           
           <View style={styles.guestFeatures}>
             <View style={styles.featureItem}>
-              <Ionicons name="ticket" size={20} color="#2196F3" />
+              <Ionicons name="ticket" size={20} color={colors.primary} />
               <Text style={styles.featureText}>Publiez vos billets</Text>
             </View>
             <View style={styles.featureItem}>
-              <Ionicons name="swap-horizontal" size={20} color="#2196F3" />
+              <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
               <Text style={styles.featureText}>Échangez avec d'autres fans</Text>
             </View>
             <View style={styles.featureItem}>
-              <Ionicons name="star" size={20} color="#2196F3" />
+              <Ionicons name="star" size={20} color={colors.primary} />
               <Text style={styles.featureText}>Construisez votre réputation</Text>
             </View>
             <View style={styles.featureItem}>
-              <Ionicons name="notifications" size={20} color="#2196F3" />
+              <Ionicons name="notifications" size={20} color={colors.primary} />
               <Text style={styles.featureText}>Recevez des notifications</Text>
             </View>
           </View>
@@ -165,7 +166,7 @@ const ProfileScreen = () => {
           <View style={styles.header}>
             <View style={styles.avatarContainer}>
               <View style={styles.avatar}>
-                <Ionicons name="person" size={40} color="#2196F3" />
+                <Ionicons name="person" size={40} color={colors.primary} />
               </View>
               <TouchableOpacity style={styles.editAvatarButton}>
                 <Ionicons name="camera" size={16} color="white" />
@@ -215,7 +216,7 @@ const ProfileScreen = () => {
               <Ionicons 
                 name={(user as any)?.verified ? "checkmark-circle" : "close-circle"} 
                 size={20} 
-                color={(user as any)?.verified ? "#4CAF50" : "#F44336"} 
+                color={(user as any)?.verified ? colors.success : colors.error} 
               />
             </View>
             <Text style={styles.statLabel}>
@@ -339,14 +340,14 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   header: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     padding: 20,
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.border,
   },
   avatarContainer: {
     position: 'relative',
@@ -356,7 +357,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -364,7 +365,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     borderRadius: 15,
     width: 30,
     height: 30,
@@ -374,12 +375,12 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginBottom: 5,
   },
   userEmail: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     marginBottom: 20,
   },
   statsContainer: {
@@ -393,17 +394,17 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
   },
   statLabel: {
     fontSize: 12,
-    color: '#666',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   statDivider: {
     width: 1,
     height: 30,
-    backgroundColor: '#eee',
+    backgroundColor: colors.border,
   },
   verifiedContainer: {
     marginBottom: 2,
@@ -411,7 +412,7 @@ const styles = StyleSheet.create({
   connectionStatus: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E8',
+    backgroundColor: '#E9F8EF',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 15,
@@ -420,7 +421,7 @@ const styles = StyleSheet.create({
   },
   connectionText: {
     fontSize: 12,
-    color: '#4CAF50',
+    color: colors.success,
     fontWeight: '600',
     marginLeft: 6,
   },
@@ -432,7 +433,7 @@ const styles = StyleSheet.create({
   },
   miniStatCard: {
     flex: 1,
-    backgroundColor: '#fafafa',
+    backgroundColor: colors.surface,
     borderRadius: 8,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -445,28 +446,28 @@ const styles = StyleSheet.create({
   },
   miniStatLabel: {
     fontSize: 12,
-    color: '#666',
+    color: colors.textSecondary,
     fontWeight: '600',
   },
   miniStatValue: {
     marginTop: 6,
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: colors.textPrimary,
   },
   section: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     marginTop: 20,
   },
   editBlock: { paddingHorizontal: 20, paddingBottom: 16 },
-  editLabel: { fontSize: 13, color: '#555', marginBottom: 6, marginTop: 2 },
-  input: { height: 44, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 12, backgroundColor: '#fafafa' },
-  saveBtn: { marginTop: 12, backgroundColor: '#2196F3', paddingVertical: 10, borderRadius: 8, alignItems: 'center', flexDirection: 'row', justifyContent:'center', gap: 8 },
+  editLabel: { fontSize: 13, color: colors.textSecondary, marginBottom: 6, marginTop: 2 },
+  input: { height: 44, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 12, backgroundColor: colors.surface },
+  saveBtn: { marginTop: 12, backgroundColor: colors.primary, paddingVertical: 10, borderRadius: 8, alignItems: 'center', flexDirection: 'row', justifyContent:'center', gap: 8 },
   saveBtnText: { color: 'white', fontWeight: '700' },
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     padding: 20,
     paddingBottom: 10,
   },
@@ -476,7 +477,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: colors.border,
   },
   profileItemLeft: {
     flexDirection: 'row',
@@ -489,12 +490,12 @@ const styles = StyleSheet.create({
   },
   profileItemTitle: {
     fontSize: 16,
-    color: '#333',
+    color: colors.textPrimary,
     fontWeight: '500',
   },
   profileItemSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   footer: {
@@ -503,11 +504,11 @@ const styles = StyleSheet.create({
   },
   appVersion: {
     fontSize: 14,
-    color: '#999',
+    color: colors.textSecondary,
   },
   guestContainer: {
     flex: 1,
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     padding: 20,
   },
   guestHeader: {
@@ -517,13 +518,13 @@ const styles = StyleSheet.create({
   guestTitle: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginTop: 20,
     textAlign: 'center',
   },
   guestSubtitle: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 10,
     lineHeight: 22,
@@ -538,14 +539,14 @@ const styles = StyleSheet.create({
   },
   featureText: {
     fontSize: 16,
-    color: '#333',
+    color: colors.textPrimary,
     marginLeft: 15,
   },
   guestActions: {
     gap: 15,
   },
   primaryButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -561,13 +562,13 @@ const styles = StyleSheet.create({
   secondaryButton: {
     backgroundColor: 'transparent',
     borderWidth: 2,
-    borderColor: '#2196F3',
+    borderColor: colors.primary,
     padding: 16,
     borderRadius: 10,
     alignItems: 'center',
   },
   secondaryButtonText: {
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -577,7 +578,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tertiaryButtonText: {
-    color: '#666',
+    color: colors.textSecondary,
     fontSize: 14,
     textDecorationLine: 'underline',
   },

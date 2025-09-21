@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { navigationTheme, colors } from '../theme';
 
 // Screens
 import LoginScreen from '../screens/auth/LoginScreen';
@@ -93,9 +94,12 @@ const TabNavigator = () => {
 
           return <Ionicons name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: '#2196F3',
-        tabBarInactiveTintColor: 'gray',
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.iconDefault,
         headerShown: true,
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        headerStyle: { backgroundColor: colors.surface, shadowColor: 'transparent' },
+        headerTintColor: colors.textPrimary,
       })}
     >
       <Tab.Screen 
@@ -207,7 +211,7 @@ export const AppNavigator = () => {
   }
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme}>
       {/* Toujours afficher l'application principale; l'incitation à se connecter est contextuelle */}
       <MainStack />
     </NavigationContainer>

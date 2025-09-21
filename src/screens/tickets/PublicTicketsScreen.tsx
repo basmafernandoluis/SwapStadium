@@ -7,6 +7,7 @@ import { useGlobalToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/AppNavigator';
+import { colors } from '../../theme';
 
 const PublicTicketsScreen: React.FC = () => {
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -72,7 +73,7 @@ const PublicTicketsScreen: React.FC = () => {
   if (loading) {
     return (
       <View style={styles.center}>        
-        <ActivityIndicator size="large" color="#2196F3" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loading}>Chargement des billets disponibles...</Text>
       </View>
     );
@@ -82,7 +83,7 @@ const PublicTicketsScreen: React.FC = () => {
     <View style={styles.container}>
       {tickets.length === 0 ? (
         <View style={styles.center}>          
-          <Ionicons name="ticket-outline" size={72} color="#ccc" />
+          <Ionicons name="ticket-outline" size={72} color={colors.border} />
           <Text style={styles.emptyTitle}>Aucun billet disponible</Text>
           <Text style={styles.emptySubtitle}>Les autres utilisateurs n'ont pas encore publié de billets actifs.</Text>
         </View>
@@ -101,23 +102,23 @@ const PublicTicketsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex:1, backgroundColor:'#f5f5f5' },
+  container: { flex:1, backgroundColor: colors.background },
   center: { flex:1, alignItems:'center', justifyContent:'center', padding:24 },
-  loading: { marginTop:12, color:'#666' },
+  loading: { marginTop:12, color: colors.textSecondary },
   list: { padding:16 },
-  card: { backgroundColor:'white', borderRadius:12, padding:14, marginBottom:14, shadowColor:'#000', shadowOpacity:0.06, shadowOffset:{width:0,height:2}, shadowRadius:4, elevation:2 },
+  card: { backgroundColor: colors.surface, borderRadius:12, padding:14, marginBottom:14, shadowColor:'#000', shadowOpacity:0.06, shadowOffset:{width:0,height:2}, shadowRadius:4, elevation:2 },
   header: { flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom:6 },
-  title: { fontSize:16, fontWeight:'600', flex:1, marginRight:8, color:'#333' },
+  title: { fontSize:16, fontWeight:'600', flex:1, marginRight:8, color: colors.textPrimary },
   categoryBadge:{ paddingHorizontal:8, paddingVertical:4, borderRadius:10 },
   categoryText:{ color:'white', fontSize:12, fontWeight:'600' },
-  stadium:{ fontSize:13, color:'#555', marginBottom:4 },
-  seat:{ fontSize:13, color:'#222', marginBottom:2 },
-  desired:{ fontSize:12, color:'#1976D2', marginBottom:4 },
-  desc:{ fontSize:12, color:'#555' },
-  exchangeBtn:{ marginTop:8, flexDirection:'row', alignItems:'center', backgroundColor:'#2196F3', paddingVertical:8, paddingHorizontal:12, borderRadius:8, alignSelf:'flex-start' },
+  stadium:{ fontSize:13, color: colors.textSecondary, marginBottom:4 },
+  seat:{ fontSize:13, color: colors.textPrimary, marginBottom:2 },
+  desired:{ fontSize:12, color: colors.primary, marginBottom:4 },
+  desc:{ fontSize:12, color: colors.textSecondary },
+  exchangeBtn:{ marginTop:8, flexDirection:'row', alignItems:'center', backgroundColor: colors.primary, paddingVertical:8, paddingHorizontal:12, borderRadius:8, alignSelf:'flex-start' },
   exchangeBtnText:{ color:'white', marginLeft:6, fontSize:13, fontWeight:'600' },
-  emptyTitle:{ marginTop:16, fontSize:18, fontWeight:'600', color:'#333' },
-  emptySubtitle:{ marginTop:8, fontSize:14, color:'#666', textAlign:'center' }
+  emptyTitle:{ marginTop:16, fontSize:18, fontWeight:'600', color: colors.textPrimary },
+  emptySubtitle:{ marginTop:8, fontSize:14, color: colors.textSecondary, textAlign:'center' }
 });
 
 export default PublicTicketsScreen;
