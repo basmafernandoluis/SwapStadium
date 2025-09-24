@@ -1,5 +1,7 @@
 import firebase from 'firebase/app';
 import { auth, firestore } from './firebase';
+import { Platform } from 'react-native';
+import { googleConfig } from '../config/authConfig';
 
 export interface User {
   uid: string;
@@ -17,6 +19,173 @@ export interface AuthResult {
 }
 
 export class AuthService {
+  // Google Sign-In via Expo AuthSession (uses Google OAuth directly then Firebase credential)
+    static async signInWithGoogle(): Promise<AuthResult> {
+    try {
+      // Lazy-load Expo modules to avoid crashing before a native rebuild
+      const { makeRedirectUri, ResponseType, AuthRequest } = await import('expo-auth-session');
+      const WebBrowser: any = await import('expo-web-browser');
+  const Constants = (await import('expo-constants')).default;
+      const AuthSession = await import('expo-auth-session');
+      console.log('[AuthService] Step 1: Modules loaded');
+
+      // Configure discovery endpoints
+      const discovery = {
+        authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+        tokenEndpoint: 'https://www.googleapis.com/oauth2/v4/token',
+        revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+      };
+
+  const isExpoGo = (Constants?.appOwnership === 'expo');
+  const forceProxy = (process.env.EXPO_PUBLIC_AUTH_DEBUG_PROXY === '1');
+  // For Android development builds, always use native scheme (no proxy)
+  const shouldUseProxy = Platform.OS === 'android' ? false : (isExpoGo || forceProxy);
+
+      // Try to derive a stable project identifier for Expo proxy URIs
+      const expoOwner = (Constants as any)?.expoConfig?.owner || process.env.EXPO_PUBLIC_EXPO_OWNER;
+      const expoSlug = (Constants as any)?.expoConfig?.slug || 'SwapStadium';
+      const projectNameForProxy = expoOwner ? `@${expoOwner}/${expoSlug}` : undefined;
+      // Pick the appropriate client id per environment
+      const nativeClientId = Platform.OS === 'android' ? googleConfig.androidClientId : googleConfig.iosClientId;
+      const clientId = shouldUseProxy
+        ? (googleConfig.webClientId || googleConfig.expoClientId)
+        : (nativeClientId || googleConfig.webClientId);
+      console.log('[AuthService] appOwnership =', Constants?.appOwnership, 'Platform =', Platform.OS);
+      console.log('[AuthService] shouldUseProxy =', shouldUseProxy, 'forceProxy =', forceProxy);
+      console.log('[AuthService] Using clientId =', clientId);
+      if (!clientId) {
+        return { success: false, error: 'Google OAuth non configuré. Ajoutez vos client IDs.' };
+      }
+
+      // Complete any pending auth sessions (safe to call in both native and Expo Go)
+      try { WebBrowser.maybeCompleteAuthSession?.(); } catch {}
+
+      // Redirect URI:
+      // - Expo Go / Proxy: use the Expo proxy redirect (auth.expo.io). We also pass projectNameForProxy
+      //   to avoid @anonymous redirects that don't match your GCP configuration.
+      // - Native (Android/iOS): use Google-installed-app redirect of the form
+      //   com.googleusercontent.apps.<client-id-without-domain>:/oauth2redirect/google
+      let redirectUri: string;
+      if (shouldUseProxy) {
+        // Cast to any to support proxy options even if types don't declare them in this SDK version
+        redirectUri = (makeRedirectUri as any)({ useProxy: true, projectNameForProxy });
+      } else {
+        // Use Google's standard installed-app redirect scheme for native Android
+        const clientIdWithoutDomain = clientId?.split('.')[0]; // Get the numeric part before .apps.googleusercontent.com
+        redirectUri = `com.googleusercontent.apps.${clientIdWithoutDomain}:/oauth2redirect/google`;
+      }
+  console.log('[AuthService] Using redirectUri =', redirectUri);
+  console.log('[AuthService] Proxy context:', { isExpoGo, forceProxy, projectNameForProxy });
+  console.log('[AuthService] Step 2: Request config ready');
+
+      let idToken: string | undefined;
+      if (shouldUseProxy) {
+        // In proxy mode (Expo Go), prefer implicit id_token to avoid client_secret/token exchange issues on Web client.
+        const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+        const implicitReq = new AuthRequest({
+          clientId,
+          redirectUri,
+          responseType: ResponseType.IdToken,
+          scopes: ['openid', 'profile', 'email'],
+          usePKCE: false,
+          extraParams: { prompt: 'select_account', nonce },
+        });
+        try {
+          const previewUrl = await implicitReq.makeAuthUrlAsync(discovery as any);
+          console.log('[AuthService] Auth URL (implicit id_token):', previewUrl, 'projectNameForProxy =', projectNameForProxy);
+        } catch {}
+        console.log('[AuthService] Step 3: Opening browser (proxy implicit)');
+  const implicitRes = await (implicitReq as any).promptAsync(discovery, { useProxy: true, projectNameForProxy });
+        console.log('[AuthService] Step 4: Browser returned (implicit) type =', implicitRes?.type);
+        if (implicitRes?.type === 'success' && (implicitRes as any)?.params?.id_token) {
+          idToken = (implicitRes as any).params.id_token as string;
+          console.log('[AuthService] Step 5: Got id_token (proxy implicit)');
+        } else if (implicitRes?.type === 'dismiss' || implicitRes?.type === 'cancel') {
+          return { success: false, error: 'Connexion Google annulée' };
+        } else {
+          console.log('[AuthService] OAuth error (implicit):', implicitRes);
+          return { success: false, error: 'Connexion Google échouée (implicit).' };
+        }
+      } else {
+        // Native installed app: Authorization Code + PKCE
+        const codeRequest = new AuthRequest({
+          clientId,
+          redirectUri,
+          responseType: ResponseType.Code,
+          scopes: ['openid', 'profile', 'email'],
+          usePKCE: true,
+          extraParams: { prompt: 'select_account' },
+        });
+        try {
+          const previewUrl = await codeRequest.makeAuthUrlAsync(discovery as any);
+          console.log('[AuthService] Auth URL (code):', previewUrl);
+        } catch {}
+        console.log('[AuthService] Step 3: Opening browser for Code + PKCE (native)');
+  const codeResult = await (codeRequest as any).promptAsync(discovery, { useProxy: false });
+        console.log('[AuthService] Step 4: Browser returned (code) type =', codeResult?.type);
+        if (codeResult?.type === 'error') {
+          console.log('[AuthService] OAuth error (code flow):', {
+            error: (codeResult as any).error,
+            errorCode: (codeResult as any).errorCode,
+            params: (codeResult as any).params,
+          });
+        }
+        if (codeResult?.type !== 'success' || !codeResult.params?.code) {
+          if (codeResult?.type === 'dismiss' || codeResult?.type === 'cancel') {
+            return { success: false, error: 'Connexion Google annulée' };
+          }
+          return { success: false, error: 'Connexion Google échouée (aucun code retourné).' };
+        }
+        const code = codeResult.params.code as string;
+        console.log('[AuthService] Step 6: Exchanging code for tokens');
+        const tokenResponse = await (AuthSession as any).exchangeCodeAsync(
+          {
+            clientId,
+            code,
+            redirectUri,
+            // pass code_verifier for PKCE
+            extraParams: { code_verifier: (codeRequest as any).codeVerifier },
+          },
+          { tokenEndpoint: discovery.tokenEndpoint }
+        );
+        idToken = tokenResponse?.idToken || (tokenResponse?.id_token as string | undefined);
+        if (!idToken) {
+          console.log('[AuthService] Token exchange response (no id_token):', tokenResponse);
+          return { success: false, error: 'Connexion Google échouée. id_token manquant après échange du code.' };
+        }
+        console.log('[AuthService] Step 7: Got id_token after code exchange');
+      }
+
+            // At this point, we have a valid idToken
+            console.log('[AuthService] Step 8: Signing in to Firebase with Google credential');
+  const credential = (firebase.auth as any).GoogleAuthProvider.credential(idToken);
+      const userCredential = await auth.signInWithCredential(credential);
+      const firebaseUser = userCredential.user;
+      if (!firebaseUser) return { success: false, error: 'Connexion Google échouée' };
+
+      const user: User = {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        displayName: firebaseUser.displayName || undefined,
+        photoURL: firebaseUser.photoURL || undefined,
+      };
+
+      // Upsert profil minimal
+      try {
+        console.log('[AuthService] Step 9: Upserting Firestore user profile');
+        await firestore.collection('users').doc(user.uid).set({
+          email: user.email,
+          displayName: user.displayName || null,
+          photoURL: user.photoURL || null,
+        }, { merge: true });
+      } catch {}
+      console.log('[AuthService] Step 10: Success');
+      return { success: true, user };
+    } catch (error: any) {
+      console.error('❌ AuthService - Erreur Google:', error);
+      return { success: false, error: 'Erreur de connexion Google' };
+    }
+  }
   static async signIn(email: string, password: string): Promise<AuthResult> {
     try {
       console.log('🔥 AuthService - Début connexion:', { email });

@@ -196,6 +196,33 @@ export const AppNavigator = () => {
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
   const { loading, user } = useAuth();
 
+  // Runtime sanity checks to help diagnose "React.jsx: type is invalid" issues
+  try {
+    const screens: Record<string, any> = {
+      LoginScreen,
+      RegisterScreen,
+      HomeScreen,
+      PublicTicketsScreen,
+      AddTicketScreen,
+      MyTicketsScreen,
+      TicketDetailsScreenV2,
+      ExchangesScreen,
+      ProfileScreen,
+      EditProfileScreen,
+      NotificationsScreen,
+      TermsScreen,
+      FirebaseTestScreen,
+      SignupTestScreen,
+      AddTicketTestScreen,
+      NavigationTestScreen,
+    };
+    Object.entries(screens).forEach(([name, C]) => {
+      if (!C || (typeof C !== 'function' && typeof C !== 'object')) {
+        console.warn(`[NAV][WARN] Screen not a component: ${name}`, C);
+      }
+    });
+  } catch {}
+
   // Important: toujours appeler les hooks dans le même ordre, même pendant le chargement
   // Si l'utilisateur se déconnecte, on réinitialise vers la pile principale (onglets)
   useEffect(() => {

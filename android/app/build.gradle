@@ -2,6 +2,8 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+apply plugin: 'com.google.gms.google-services'
+
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
 
 /**
@@ -81,6 +83,18 @@ def enableProguardInReleaseBuilds = (findProperty('android.enableProguardInRelea
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Force resolution of Firebase dependencies
+configurations.all {
+    resolutionStrategy {
+        force 'com.google.firebase:firebase-common:20.4.2'
+        eachDependency { details ->
+            if (details.requested.group == 'com.google.firebase' && details.requested.name == 'firebase-common') {
+                details.useVersion '20.4.2'
+            }
+        }
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -150,6 +164,11 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    
+    // Firebase dependencies - simplified approach
+    implementation 'com.google.firebase:firebase-auth:22.3.1'
+    implementation 'com.google.firebase:firebase-firestore:24.10.0'
+    implementation 'com.google.firebase:firebase-common:20.4.2'
 
     def isGifEnabled = (findProperty('expo.gif.enabled') ?: "") == "true";
     def isWebpEnabled = (findProperty('expo.webp.enabled') ?: "") == "true";

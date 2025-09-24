@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useGlobalToast } from '../../contexts/ToastContext';
+import { colors } from '../../theme';
+import { AuthService } from '../../services/authService';
+import { googleConfig, logGoogleConfig } from '../../config/authConfig';
 
 const LoginScreen = () => {
   const [email, setEmail] = useState('');
@@ -27,6 +30,14 @@ const LoginScreen = () => {
   const { signIn } = useAuth();
   const { t } = useTranslation();
   const { showSuccess, showError } = useGlobalToast();
+  const hasGoogle = Platform.select({
+    web: Boolean(googleConfig.webClientId),
+    default: Boolean(
+      googleConfig.androidClientId ||
+      googleConfig.iosClientId ||
+      googleConfig.expoClientId
+    ),
+  });
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -73,6 +84,28 @@ const LoginScreen = () => {
     }
   };
 
+  useEffect(() => {
+    console.log('[LoginScreen] Mounted');
+    logGoogleConfig();
+  }, []);
+
+  const handleGoogle = async () => {
+    try {
+      setLoading(true);
+      console.log('[LoginScreen] Google button clicked');
+      const res = await AuthService.signInWithGoogle();
+      console.log('[LoginScreen] AuthService.signInWithGoogle returned:', res);
+      if (res.success) {
+        showSuccess('Connexion réussie avec Google');
+        try { (navigation as any).reset({ index: 0, routes: [{ name: 'Main' }] }); } catch {}
+      } else {
+        showError(res.error || 'Connexion Google échouée');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <KeyboardAvoidingView 
       style={styles.container}
@@ -81,7 +114,7 @@ const LoginScreen = () => {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <View style={styles.logoContainer}>
-            <Ionicons name="football" size={80} color="#2196F3" />
+            <Ionicons name="football" size={80} color={colors.primary} />
             <Text style={styles.appName}>{t('common.appName')}</Text>
             <Text style={styles.subtitle}>Échangez vos billets de football</Text>
           </View>
@@ -89,7 +122,7 @@ const LoginScreen = () => {
 
         <View style={styles.form}>
           <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="mail-outline" size={20} color={colors.textSecondary} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder={t('auth.email')}
@@ -102,7 +135,7 @@ const LoginScreen = () => {
           </View>
 
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, styles.passwordInput]}
               placeholder={t('auth.password')}
@@ -118,7 +151,7 @@ const LoginScreen = () => {
               <Ionicons 
                 name={showPassword ? "eye-outline" : "eye-off-outline"} 
                 size={20} 
-                color="#666" 
+                color={colors.textSecondary} 
               />
             </TouchableOpacity>
           </View>
@@ -132,6 +165,17 @@ const LoginScreen = () => {
               {loading ? t('common.loading') : t('auth.signIn')}
             </Text>
           </TouchableOpacity>
+
+          {hasGoogle ? (
+            <TouchableOpacity
+              style={styles.googleButton}
+              onPress={handleGoogle}
+              disabled={loading}
+            >
+              <Ionicons name="logo-google" size={18} color={colors.textPrimary} />
+              <Text style={styles.googleButtonText}>Continuer avec Google</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <TouchableOpacity
             style={styles.linkButton}
@@ -148,7 +192,7 @@ const LoginScreen = () => {
         {/* Avertissements de sécurité */}
         <View style={styles.warningsContainer}>
           <View style={styles.warningBox}>
-            <Ionicons name="warning" size={20} color="#FF9800" />
+            <Ionicons name="warning" size={20} color={colors.warning} />
             <Text style={styles.warningText}>
               {t('warnings.noFinancialTransaction')}
             </Text>
@@ -162,7 +206,7 @@ const LoginScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   scrollContent: {
     flexGrow: 1,
@@ -179,17 +223,17 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#2196F3',
+    color: colors.primary,
     marginTop: 10,
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     marginTop: 5,
     textAlign: 'center',
   },
   form: {
-    backgroundColor: 'white',
+    backgroundColor: colors.surface,
     borderRadius: 10,
     padding: 20,
     shadowColor: '#000',
@@ -205,7 +249,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 8,
     marginBottom: 15,
     paddingHorizontal: 15,
@@ -226,7 +270,7 @@ const styles = StyleSheet.create({
     right: 15,
   },
   loginButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     borderRadius: 8,
     padding: 15,
     alignItems: 'center',
@@ -240,16 +284,35 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  googleButton: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    alignItems: 'center',
+    marginTop: 12,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  googleButtonText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
   linkButton: {
     alignItems: 'center',
     marginTop: 20,
   },
   linkText: {
-    color: '#666',
+    color: colors.textSecondary,
     fontSize: 14,
   },
   linkTextBold: {
-    color: '#2196F3',
+    color: colors.primary,
     fontWeight: 'bold',
   },
   warningsContainer: {
@@ -258,16 +321,16 @@ const styles = StyleSheet.create({
   warningBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF3E0',
+    backgroundColor: colors.surface,
     padding: 15,
     borderRadius: 8,
     borderLeftWidth: 4,
-    borderLeftColor: '#FF9800',
+    borderLeftColor: colors.warning,
   },
   warningText: {
     flex: 1,
     marginLeft: 10,
-    color: '#E65100',
+    color: colors.warning,
     fontSize: 12,
     fontWeight: '500',
   },

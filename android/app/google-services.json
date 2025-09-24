@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "153220517197",
+    "project_id": "swapstadium",
+    "storage_bucket": "swapstadium.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:153220517197:android:e9756edd0e46994ba87b04",
+        "android_client_info": {
+          "package_name": "com.swapstadium.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "153220517197-ipkd44t4211n2pjapknts79jgvi5j77n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.swapstadium.app",
+            "certificate_hash": "cc763e75ffcca31753c426d800bbbc5293357737"
+          }
+        },
+        {
+          "client_id": "153220517197-ccatltt3qc6q3087apjvrugeghsvc5cn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBKQOX4FMn0FNzt8CKUee2pFiP0aenVuHk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "153220517197-ccatltt3qc6q3087apjvrugeghsvc5cn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "153220517197-lh12jj1qtc1qs51mj3tvci0k94k1drui.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.swapstadium.app"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

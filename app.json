@@ -3,10 +3,11 @@
     "name": "SwapStadium",
     "slug": "SwapStadium",
     "version": "1.0.0",
+    "scheme": "swapstadium",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "developmentClient": {
       "silentLaunch": true
     },
@@ -28,10 +29,30 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.swapstadium.app"
+      "package": "com.swapstadium.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "com.googleusercontent.apps.153220517197-ipkd44t4211n2pjapknts79jgvi5j77n"
+            }
+          ]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4952f097-7574-4a3e-92c8-4519787ef548"
+      }
+    },
+    "owner": "basmafernandoluis"
   }
 }

@@ -1,6 +1,9 @@
+// Gesture handler MUST be the first import for React Navigation/native modules
+import 'react-native-gesture-handler';
+
 // Note: Do NOT import Node-dependent shims here; keep native bundle clean
-// IMPORTANT: Patch AsyncStorage on React Native BEFORE anything else runs
-// Load AsyncStorage first
+// IMPORTANT: Patch AsyncStorage on React Native AFTER gesture-handler import
+// Load AsyncStorage
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Ensure global reference exists for any lib checking global
@@ -40,9 +43,6 @@ try {
 }
 
 // Removed early console.error trap to avoid noisy logs
-
-// After patching RN, it's safe to import other libs (which may import RN)
-import 'react-native-gesture-handler';
 
 import { registerRootComponent } from 'expo';
 import React from 'react';

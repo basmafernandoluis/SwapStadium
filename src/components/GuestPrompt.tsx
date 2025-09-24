@@ -3,6 +3,11 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/AppNavigator';
+import { colors } from '../theme';
+import { AuthService } from '../services/authService';
+import { googleConfig } from '../config/authConfig';
+import { Platform } from 'react-native';
+import { useGlobalToast } from '../contexts/ToastContext';
 
 interface GuestPromptProps {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -23,6 +28,15 @@ const GuestPrompt: React.FC<GuestPromptProps> = ({
   features = []
 }) => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const { showError } = useGlobalToast();
+  const hasGoogle = Platform.select({
+    web: Boolean(googleConfig.webClientId),
+    default: Boolean(
+      googleConfig.androidClientId ||
+      googleConfig.iosClientId ||
+      googleConfig.expoClientId
+    ),
+  });
 
   const defaultFeatures = [
     { icon: 'ticket' as const, text: 'Publiez vos billets' },
@@ -36,7 +50,7 @@ const GuestPrompt: React.FC<GuestPromptProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Ionicons name={icon} size={80} color="#ccc" />
+        <Ionicons name={icon} size={80} color={colors.border} />
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
@@ -45,7 +59,7 @@ const GuestPrompt: React.FC<GuestPromptProps> = ({
         <View style={styles.features}>
           {displayFeatures.map((feature, index) => (
             <View key={index} style={styles.featureItem}>
-              <Ionicons name={feature.icon} size={20} color="#2196F3" />
+              <Ionicons name={feature.icon} size={20} color={colors.primary} />
               <Text style={styles.featureText}>{feature.text}</Text>
             </View>
           ))}
@@ -60,6 +74,25 @@ const GuestPrompt: React.FC<GuestPromptProps> = ({
           <Ionicons name="log-in" size={20} color="white" />
           <Text style={styles.primaryButtonText}>Se connecter</Text>
         </TouchableOpacity>
+
+        {hasGoogle ? (
+          <TouchableOpacity 
+            style={styles.googleButton}
+            onPress={async () => {
+              console.log('[GuestPrompt] Google button clicked');
+              const res = await AuthService.signInWithGoogle();
+              console.log('[GuestPrompt] AuthService.signInWithGoogle returned:', res);
+              if (!res.success) {
+                showError(res.error || 'Connexion Google indisponible');
+                return;
+              }
+              try { (navigation as any).reset({ index: 0, routes: [{ name: 'Main' }] }); } catch {}
+            }}
+          >
+            <Ionicons name="logo-google" size={18} color={colors.textPrimary} />
+            <Text style={styles.googleButtonText}>Continuer avec Google</Text>
+          </TouchableOpacity>
+        ) : null}
         
         <TouchableOpacity 
           style={styles.secondaryButton} 
@@ -85,7 +118,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 40,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   header: {
     alignItems: 'center',
@@ -94,13 +127,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
+    color: colors.textPrimary,
     marginTop: 20,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 10,
     lineHeight: 22,
@@ -116,7 +149,7 @@ const styles = StyleSheet.create({
   },
   featureText: {
     fontSize: 16,
-    color: '#333',
+    color: colors.textPrimary,
     marginLeft: 15,
   },
   actions: {
@@ -124,7 +157,7 @@ const styles = StyleSheet.create({
     gap: 15,
   },
   primaryButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -139,10 +172,28 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
+  googleButton: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 13,
+    borderRadius: 10,
+    minWidth: 200,
+    alignSelf: 'center',
+    gap: 8,
+  },
+  googleButtonText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
   secondaryButton: {
     backgroundColor: 'transparent',
     borderWidth: 2,
-    borderColor: '#2196F3',
+    borderColor: colors.primary,
     padding: 15,
     borderRadius: 10,
     minWidth: 200,
@@ -151,7 +202,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   secondaryButtonText: {
-    color: '#2196F3',
+    color: colors.primary,
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -162,7 +213,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   tertiaryButtonText: {
-    color: '#666',
+    color: colors.textSecondary,
     fontSize: 14,
     textDecorationLine: 'underline',
   },

@@ -1,0 +1,1 @@
+adb.exe: --remove-all doesn't take any arguments
