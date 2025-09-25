@@ -19,15 +19,81 @@ export interface AuthResult {
 }
 
 export class AuthService {
-  // Google Sign-In via Expo AuthSession (uses Google OAuth directly then Firebase credential)
-    static async signInWithGoogle(): Promise<AuthResult> {
+  // Google Sign-In with Web/Native detection
+  static async signInWithGoogle(): Promise<AuthResult> {
+    try {
+      // Web platform: use Firebase Auth directly with popup
+      if (Platform.OS === 'web') {
+        console.log('[AuthService] Web platform detected, using Firebase Auth popup');
+        return this.signInWithGoogleWeb();
+      }
+
+      // Native platform: use Expo AuthSession
+      return this.signInWithGoogleNative();
+    } catch (error: any) {
+      console.error('❌ AuthService - Erreur Google:', error);
+      return { success: false, error: 'Erreur de connexion Google' };
+    }
+  }
+
+  // Web-specific Google Sign-In using Firebase Auth popup
+  private static async signInWithGoogleWeb(): Promise<AuthResult> {
+    try {
+      console.log('[AuthService] Step 1: Initializing Google Auth Provider for web');
+      
+      const provider = new (firebase.auth as any).GoogleAuthProvider();
+      provider.addScope('profile');
+      provider.addScope('email');
+      
+      console.log('[AuthService] Step 2: Opening Google popup for web');
+      const result = await auth.signInWithPopup(provider);
+      const firebaseUser = result.user;
+      
+      if (!firebaseUser) {
+        return { success: false, error: 'Connexion Google échouée' };
+      }
+
+      console.log('[AuthService] Step 3: Google web sign-in successful');
+
+      const user: User = {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        displayName: firebaseUser.displayName || undefined,
+        photoURL: firebaseUser.photoURL || undefined,
+      };
+
+      // Upsert profil minimal
+      try {
+        console.log('[AuthService] Step 4: Upserting Firestore user profile (web)');
+        await firestore.collection('users').doc(user.uid).set({
+          email: user.email,
+          displayName: user.displayName || null,
+          photoURL: user.photoURL || null,
+        }, { merge: true });
+      } catch (err) {
+        console.warn('Warning: Could not update user profile in Firestore:', err);
+      }
+      
+      console.log('[AuthService] Step 5: Web Google sign-in complete');
+      return { success: true, user };
+    } catch (error: any) {
+      console.error('❌ AuthService - Erreur Google Web:', error);
+      if (error.code === 'auth/popup-closed-by-user') {
+        return { success: false, error: 'Connexion Google annulée' };
+      }
+      return { success: false, error: 'Erreur de connexion Google (web)' };
+    }
+  }
+
+  // Native-specific Google Sign-In using Expo AuthSession
+  private static async signInWithGoogleNative(): Promise<AuthResult> {
     try {
       // Lazy-load Expo modules to avoid crashing before a native rebuild
       const { makeRedirectUri, ResponseType, AuthRequest } = await import('expo-auth-session');
       const WebBrowser: any = await import('expo-web-browser');
-  const Constants = (await import('expo-constants')).default;
+      const Constants = (await import('expo-constants')).default;
       const AuthSession = await import('expo-auth-session');
-      console.log('[AuthService] Step 1: Modules loaded');
+      console.log('[AuthService] Step 1: Modules loaded (native)');
 
       // Configure discovery endpoints
       const discovery = {
@@ -36,10 +102,10 @@ export class AuthService {
         revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
       };
 
-  const isExpoGo = (Constants?.appOwnership === 'expo');
-  const forceProxy = (process.env.EXPO_PUBLIC_AUTH_DEBUG_PROXY === '1');
-  // For Android development builds, always use native scheme (no proxy)
-  const shouldUseProxy = Platform.OS === 'android' ? false : (isExpoGo || forceProxy);
+      const isExpoGo = (Constants?.appOwnership === 'expo');
+      const forceProxy = (process.env.EXPO_PUBLIC_AUTH_DEBUG_PROXY === '1');
+      // For Android development builds, always use native scheme (no proxy)
+      const shouldUseProxy = Platform.OS === 'android' ? false : (isExpoGo || forceProxy);
 
       // Try to derive a stable project identifier for Expo proxy URIs
       const expoOwner = (Constants as any)?.expoConfig?.owner || process.env.EXPO_PUBLIC_EXPO_OWNER;
@@ -179,11 +245,11 @@ export class AuthService {
           photoURL: user.photoURL || null,
         }, { merge: true });
       } catch {}
-      console.log('[AuthService] Step 10: Success');
+      console.log('[AuthService] Step 10: Success (native)');
       return { success: true, user };
     } catch (error: any) {
-      console.error('❌ AuthService - Erreur Google:', error);
-      return { success: false, error: 'Erreur de connexion Google' };
+      console.error('❌ AuthService - Erreur Google Native:', error);
+      return { success: false, error: 'Erreur de connexion Google (native)' };
     }
   }
   static async signIn(email: string, password: string): Promise<AuthResult> {
