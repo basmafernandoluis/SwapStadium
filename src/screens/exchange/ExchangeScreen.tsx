@@ -112,33 +112,33 @@ const ExchangeScreen = () => {
   };
 
   const renderExchangeCard = ({ item: exchange }: { item: Exchange }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.exchangeCard}
       onPress={() => handleExchangePress(exchange)}
     >
       <View style={styles.exchangeHeader}>
         <View style={styles.exchangeInfo}>
-          <Text style={styles.ticketTitle}>{exchange.ticketTitle}</Text>
+          <Text style={styles.ticketTitle}>{String(exchange.ticketTitle)}</Text>
           <Text style={styles.exchangeType}>
             {exchange.type === 'sent' ? '📤 Demande envoyée' : '📥 Demande reçue'}
           </Text>
           <Text style={styles.otherUser}>
-            avec {exchange.otherUserName}
+            {`avec ${String(exchange.otherUserName)}`}
           </Text>
         </View>
-        
+
         <View style={styles.statusContainer}>
           <View style={[
             styles.statusBadge,
             { backgroundColor: getStatusColor(exchange.status) }
           ]}>
-            <Ionicons 
-              name={getStatusIcon(exchange.status)} 
-              size={16} 
-              color="white" 
+            <Ionicons
+              name={getStatusIcon(exchange.status)}
+              size={16}
+              color="white"
             />
             <Text style={styles.statusText}>
-              {getStatusText(exchange.status)}
+              {String(getStatusText(exchange.status))}
             </Text>
           </View>
         </View>
@@ -146,7 +146,7 @@ const ExchangeScreen = () => {
 
       <View style={styles.exchangeFooter}>
         <Text style={styles.dateText}>
-          {new Date(exchange.createdAt).toLocaleDateString('fr-FR')}
+          {String(new Date(exchange.createdAt).toLocaleDateString('fr-FR'))}
         </Text>
         <Ionicons name="chevron-forward" size={20} color="#666" />
       </View>

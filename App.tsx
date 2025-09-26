@@ -5,6 +5,7 @@ import { AuthProvider } from './src/hooks/useAuth';
 import { ToastProvider } from './src/contexts/ToastContext';
 import { ErrorProvider } from './src/contexts/ErrorContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
+import ErrorBoundary from './src/components/ErrorBoundary';
 import * as WebBrowser from 'expo-web-browser';
 
 // Entrée unique de l'application utilisant désormais le TabNavigator
@@ -21,7 +22,9 @@ export default function App() {
       <ErrorProvider>
         <AuthProvider>
           <ToastProvider>
-            <AppNavigator />
+            <ErrorBoundary>
+              <AppNavigator />
+            </ErrorBoundary>
           </ToastProvider>
         </AuthProvider>
       </ErrorProvider>

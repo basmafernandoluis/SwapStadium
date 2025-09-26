@@ -27,7 +27,7 @@ const LoginScreen = () => {
   const [loading, setLoading] = useState(false);
   
   const navigation = useNavigation();
-  const { signIn } = useAuth();
+  const { signIn, signInWithGoogle } = useAuth();
   const { t } = useTranslation();
   const { showSuccess, showError } = useGlobalToast();
   const hasGoogle = Platform.select({
@@ -92,15 +92,14 @@ const LoginScreen = () => {
   const handleGoogle = async () => {
     try {
       setLoading(true);
-      console.log('[LoginScreen] Google button clicked');
-      const res = await AuthService.signInWithGoogle();
-      console.log('[LoginScreen] AuthService.signInWithGoogle returned:', res);
-      if (res.success) {
-        showSuccess('Connexion réussie avec Google');
-        try { (navigation as any).reset({ index: 0, routes: [{ name: 'Main' }] }); } catch {}
-      } else {
-        showError(res.error || 'Connexion Google échouée');
-      }
+      console.log('[LoginScreen] Google button clicked via hook');
+      const user = await signInWithGoogle();
+      console.log('[LoginScreen] Google authentication successful:', user);
+      showSuccess('Connexion réussie avec Google');
+      // Ne pas forcer la navigation - laisser le AuthProvider gérer le state change
+    } catch (error: any) {
+      console.error('[LoginScreen] Google authentication failed:', error);
+      showError(error.message || 'Connexion Google échouée');
     } finally {
       setLoading(false);
     }

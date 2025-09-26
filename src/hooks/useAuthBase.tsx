@@ -7,6 +7,7 @@ interface AuthContextType {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<User>;
   signUp: (email: string, password: string, displayName: string) => Promise<User>;
+  signInWithGoogle: () => Promise<User>;
   signOut: () => Promise<void>;
   clearAllAuth: () => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
@@ -97,6 +98,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const signInWithGoogle = async () => {
+    try {
+      setLoading(true);
+      console.log('[useAuth] Starting Google sign-in...');
+      const res = await AuthService.signInWithGoogle();
+      if (!res.success || !res.user) {
+        throw new Error(res.error || 'Erreur de connexion Google');
+      }
+      console.log('[useAuth] Google sign-in successful, updating state...');
+      setUser(res.user);
+      return res.user;
+    } catch (error) {
+      console.error('❌ Hook useAuth - Erreur Google:', error);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const updateProfile = async (updates: Partial<User>) => {
     if (!user) throw new Error('Utilisateur non connecté');
     try {
@@ -114,6 +134,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     loading,
     signIn,
     signUp,
+    signInWithGoogle,
     signOut,
     clearAllAuth,
     updateProfile,

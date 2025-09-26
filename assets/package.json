@@ -1,0 +1,12 @@
+{
+  "name": "generate-assets",
+  "version": "1.0.0",
+  "description": "Generate SwapStadium app assets in multiple formats",
+  "scripts": {
+    "generate": "node generate-assets.js",
+    "install-deps": "npm install sharp"
+  },
+  "dependencies": {
+    "sharp": "^0.32.6"
+  }
+}

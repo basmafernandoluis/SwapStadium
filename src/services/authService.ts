@@ -389,19 +389,9 @@ export class AuthService {
     try { await firestore.collection('users').doc(userId).set(allowed, { merge: true }); } catch {}
   }
   
-  static onAuthStateChanged(callback: (user: User | null) => void): () => void {
+  static onAuthStateChanged(callback: (firebaseUser: any) => void): () => void {
     return auth.onAuthStateChanged((firebaseUser) => {
-      if (firebaseUser) {
-        const user: User = {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email || '',
-          displayName: firebaseUser.displayName || undefined,
-          photoURL: firebaseUser.photoURL || undefined,
-        };
-        callback(user);
-      } else {
-        callback(null);
-      }
+      callback(firebaseUser);
     });
   }
   
