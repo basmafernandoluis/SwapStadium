@@ -52,9 +52,11 @@ export class ExchangeService {
 		let unsub: (() => void) | null = null;
 		const attachOrdered = () => {
 			try {
-				unsub = baseQuery.orderBy('createdAt', 'desc').onSnapshot({
+					unsub = baseQuery.orderBy('createdAt', 'desc').onSnapshot({
 					next: (snapshot) => {
-						const reqs = snapshot.docs.map(d => this.mapDoc(d));
+							// Debug: log snapshot size and first id
+							try { console.log('[ExchangeService][incoming] snapshot size =', snapshot.size, 'first =', snapshot.docs[0]?.id); } catch {}
+							const reqs = snapshot.docs.map(d => this.mapDoc(d));
 						callback(reqs);
 					},
 					error: (err) => {
@@ -70,6 +72,7 @@ export class ExchangeService {
 									const cb = (b.data().createdAt as firebase.firestore.Timestamp)?.toMillis?.() || 0;
 									return cb - ca;
 								});
+								try { console.log('[ExchangeService][incoming][fallback] size =', snap.size, 'first =', sorted[0]?.id); } catch {}
 								callback(sorted.map(d => this.mapDoc(d)));
 							});
 						} else {
@@ -97,7 +100,8 @@ export class ExchangeService {
 			try {
 				unsub = baseQuery.orderBy('createdAt', 'desc').onSnapshot({
 					next: (snapshot) => {
-						const reqs = snapshot.docs.map(d => this.mapDoc(d));
+							try { console.log('[ExchangeService][outgoing] snapshot size =', snapshot.size, 'first =', snapshot.docs[0]?.id); } catch {}
+							const reqs = snapshot.docs.map(d => this.mapDoc(d));
 						callback(reqs);
 					},
 					error: (err) => {
@@ -107,13 +111,14 @@ export class ExchangeService {
 								console.log('[ExchangeService] Fallback sans index (outgoing)');
 							}
 							if (unsub) { try { unsub(); } catch {} }
-							unsub = baseQuery.onSnapshot(snap => {
+								unsub = baseQuery.onSnapshot(snap => {
 								const sorted = [...snap.docs].sort((a,b) => {
 									const ca = (a.data().createdAt as firebase.firestore.Timestamp)?.toMillis?.() || 0;
 									const cb = (b.data().createdAt as firebase.firestore.Timestamp)?.toMillis?.() || 0;
 									return cb - ca;
 								});
-								callback(sorted.map(d => this.mapDoc(d)));
+									try { console.log('[ExchangeService][outgoing][fallback] size =', snap.size, 'first =', sorted[0]?.id); } catch {}
+									callback(sorted.map(d => this.mapDoc(d)));
 							});
 						} else {
 							console.error('❌ ExchangeService.subscribeOutgoing - erreur snapshot:', err);
@@ -1000,7 +1005,22 @@ export class ExchangeService {
 	}
 
 	private static mapDoc(doc: firebase.firestore.DocumentSnapshot): ExchangeRequest {
-		const data: any = doc.data();
+		const data: any = doc.data() || {};
+		const toDateSafe = (v: any): Date => {
+			try {
+				if (!v) return new Date(0);
+				if (typeof v?.toDate === 'function') return v.toDate();
+				if (typeof v === 'number') return new Date(v);
+				if (typeof v === 'string') {
+					// try ISO, else millis string
+					const asNum = Number(v);
+					if (!Number.isNaN(asNum) && asNum > 0) return new Date(asNum);
+					const dt = new Date(v);
+					if (!isNaN(dt.getTime())) return dt;
+				}
+			} catch {}
+			return new Date(0);
+		};
 		return {
 			id: doc.id,
 			fromTicketId: data.fromTicketId,
@@ -1010,8 +1030,8 @@ export class ExchangeService {
 			selectedFromTicketId: data.selectedFromTicketId,
 			message: data.message,
 				status: (data.status || 'pending').toLowerCase(),
-			createdAt: data.createdAt.toDate(),
-			updatedAt: data.updatedAt.toDate(),
+			createdAt: toDateSafe(data.createdAt),
+			updatedAt: toDateSafe(data.updatedAt),
 				fromCompletedConfirmed: data.fromCompletedConfirmed || false,
 				toCompletedConfirmed: data.toCompletedConfirmed || false,
 			fromContactRequested: data.fromContactRequested || false,
