@@ -11,7 +11,7 @@ import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 import HomeScreen from '../screens/HomeScreen';
 import PublicTicketsScreen from '../screens/tickets/PublicTicketsScreen';
-import AddTicketScreen from '../screens/tickets/AddTicketScreen';
+import AddTicketScreen from '../screens/tickets/AddTicketScreenImproved';
 import MyTicketsScreen from '../screens/tickets/MyTicketsScreen';
 import TicketDetailsScreenV2 from '../screens/tickets/TicketDetailsScreenV2';
 import ExchangesScreen from '../screens/exchange/ExchangesScreen';

@@ -24,6 +24,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // Utilisation du type Ticket provenant du service pour éviter les divergences
 import { Ticket as ServiceTicket } from '../services/ticketService';
 import { RootStackParamList } from '../navigation/AppNavigator';
+import SwapStadiumLogo from '../components/SwapStadiumLogo';
 
 const { width } = Dimensions.get('window');
 
@@ -175,7 +176,7 @@ const HomeScreen = () => {
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.logoContainer}>
-            <Ionicons name="football" size={32} color={colors.primary} />
+            <SwapStadiumLogo size={32} color={colors.primary} />
             <Text style={styles.logoText}>SwapStadium</Text>
           </View>
         </View>

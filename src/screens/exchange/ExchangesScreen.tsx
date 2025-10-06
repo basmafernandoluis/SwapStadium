@@ -41,7 +41,6 @@ class ExchangesRenderBoundary extends React.Component<{ children: React.ReactNod
 }
 
 const ExchangesScreen: React.FC = () => {
-  console.log('[ExchangesScreen] Component rendering...');
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'Exchanges'>>();
   const { user } = useAuth();
@@ -399,7 +398,6 @@ const ExchangesScreen: React.FC = () => {
   };
 
   const renderReq = ({ item }: { item: DecoratedExchange }) => {
-    console.log('[ExchangesScreen] rendering item:', item.id, 'titles:', { from: item.fromTitle, to: item.toTitle, selected: item.selectedFromTitle });
     const isIncoming = !!myUid && item.toUserId === myUid;
     const isOutgoing = !!myUid && item.fromUserId === myUid;
   const counterpartUid = myUid ? (item.fromUserId === myUid ? item.toUserId : item.fromUserId) : null;

@@ -1,0 +1,46 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Cercle principal avec flèches -->
+  <circle cx="100" cy="100" r="90" stroke="#6B9BD2" stroke-width="4" fill="none" opacity="0.8"/>
+  
+  <!-- Flèche gauche -->
+  <path d="M20 100 C20 60, 40 40, 70 40 C90 40, 100 50, 100 70" stroke="#6B9BD2" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M15 95 L25 85 L25 105 Z" fill="#6B9BD2"/>
+  
+  <!-- Flèche droite -->
+  <path d="M180 100 C180 140, 160 160, 130 160 C110 160, 100 150, 100 130" stroke="#6B9BD2" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M185 105 L175 115 L175 95 Z" fill="#6B9BD2"/>
+  
+  <!-- Ballon de football -->
+  <circle cx="80" cy="80" r="25" stroke="#6B9BD2" stroke-width="3" fill="none"/>
+  
+  <!-- Pentagones du ballon -->
+  <path d="M70 70 L75 65 L85 65 L90 70 L85 75 L75 75 Z" stroke="#6B9BD2" stroke-width="2" fill="none"/>
+  <path d="M75 65 L80 55" stroke="#6B9BD2" stroke-width="2"/>
+  <path d="M85 65 L80 55" stroke="#6B9BD2" stroke-width="2"/>
+  <path d="M90 70 L95 65" stroke="#6B9BD2" stroke-width="2"/>
+  <path d="M85 75 L95 80" stroke="#6B9BD2" stroke-width="2"/>
+  <path d="M75 75 L65 80" stroke="#6B9BD2" stroke-width="2"/>
+  <path d="M70 70 L65 65" stroke="#6B9BD2" stroke-width="2"/>
+  
+  <!-- Ticket -->
+  <rect x="110" y="90" width="50" height="70" rx="5" stroke="#6B9BD2" stroke-width="3" fill="none"/>
+  
+  <!-- Perforations du ticket -->
+  <circle cx="107" cy="110" r="2" fill="#6B9BD2"/>
+  <circle cx="107" cy="120" r="2" fill="#6B9BD2"/>
+  <circle cx="107" cy="130" r="2" fill="#6B9BD2"/>
+  <circle cx="107" cy="140" r="2" fill="#6B9BD2"/>
+  
+  <circle cx="163" cy="110" r="2" fill="#6B9BD2"/>
+  <circle cx="163" cy="120" r="2" fill="#6B9BD2"/>
+  <circle cx="163" cy="130" r="2" fill="#6B9BD2"/>
+  <circle cx="163" cy="140" r="2" fill="#6B9BD2"/>
+  
+  <!-- Étoile sur le ticket -->
+  <path d="M135 110 L137 116 L143 116 L138 120 L140 126 L135 122 L130 126 L132 120 L127 116 L133 116 Z" fill="#6B9BD2"/>
+  
+  <!-- Lignes du ticket -->
+  <line x1="115" y1="130" x2="155" y2="130" stroke="#6B9BD2" stroke-width="2" stroke-dasharray="3,2"/>
+  <line x1="115" y1="140" x2="155" y2="140" stroke="#6B9BD2" stroke-width="2"/>
+  <line x1="115" y1="150" x2="155" y2="150" stroke="#6B9BD2" stroke-width="2"/>
+</svg>

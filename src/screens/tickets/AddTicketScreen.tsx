@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,10 @@ import {
   ScrollView,
   Alert,
   Switch,
-  ActivityIndicator
+  ActivityIndicator,
+  Modal,
+  FlatList,
+  Keyboard
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -17,6 +20,28 @@ import { useAuth } from '../../hooks/useAuth';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { TicketService } from '../../services/ticketService';
 import type { CreateTicketData } from '../../services/ticketService';
+
+// Données de suggestions pour améliorer l'UX
+const POPULAR_TEAMS = [
+  'Paris Saint-Germain', 'PSG', 'Olympique de Marseille', 'OM', 'Olympique Lyonnais', 'OL',
+  'AS Monaco', 'LOSC Lille', 'OGC Nice', 'Stade Rennais', 'RC Strasbourg',
+  'Montpellier HSC', 'FC Nantes', 'Stade Brestois', 'RC Lens', 'FC Metz',
+  'Real Madrid', 'FC Barcelona', 'Manchester City', 'Liverpool FC', 'Bayern Munich',
+  'Juventus', 'AC Milan', 'Inter Milan', 'Atletico Madrid', 'Chelsea FC'
+];
+
+const POPULAR_STADIUMS = [
+  'Parc des Princes', 'Stade Vélodrome', 'Groupama Stadium', 'Stade Louis II',
+  'Stade Pierre-Mauroy', 'Allianz Riviera', 'Roazhon Park', 'Stade de la Meinau',
+  'Stade de la Mosson', 'Stade de la Beaujoire', 'Stade Francis-Le Blé',
+  'Stade Bollaert-Delelis', 'Stade de France', 'Camp Nou', 'Santiago Bernabéu',
+  'Old Trafford', 'Anfield', 'Allianz Arena', 'San Siro', 'Wanda Metropolitano'
+];
+
+const COMPETITIONS = [
+  'Ligue 1', 'Ligue 2', 'Coupe de France', 'Ligue des Champions',
+  'Ligue Europa', 'Liga', 'Premier League', 'Serie A', 'Bundesliga'
+];
 
 const AddTicketScreen = () => {
   const { t } = useTranslation();
@@ -39,22 +64,106 @@ const AddTicketScreen = () => {
   }, [user, navigation]);
 
   const [loading, setLoading] = useState(false);
+  const [currentStep, setCurrentStep] = useState(0); // Étapes: 0=Match, 1=Places, 2=Description
+  
+  // États pour les suggestions
+  const [showTeamSuggestions, setShowTeamSuggestions] = useState<'home' | 'away' | null>(null);
+  const [showStadiumSuggestions, setShowStadiumSuggestions] = useState(false);
+  const [showCompetitionModal, setShowCompetitionModal] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  
   const [formData, setFormData] = useState({
     homeTeam: '',
     awayTeam: '',
     stadium: '',
+    competition: 'Ligue 1',
     date: '',
     time: '',
     currentSection: '',
     currentRow: '',
     currentSeat: '',
     description: '',
-  category: 'exchange' as 'exchange' | 'giveaway',
+    category: 'exchange' as 'exchange' | 'giveaway',
     wantedSection: '',
     wantedRow: '',
     wantedSeat: '',
     price: '',
   });
+
+  // États de validation en temps réel
+  const [validation, setValidation] = useState({
+    homeTeam: false,
+    awayTeam: false,
+    stadium: false,
+    date: false,
+    currentSeat: false
+  });
+
+  // Fonctions utilitaires pour l'UX améliorée
+  const updateField = (field: string, value: string) => {
+    setFormData({ ...formData, [field]: value });
+    
+    // Validation en temps réel
+    if (field === 'homeTeam' || field === 'awayTeam') {
+      setValidation(prev => ({ ...prev, [field]: value.trim().length >= 2 }));
+    } else if (field === 'stadium') {
+      setValidation(prev => ({ ...prev, stadium: value.trim().length >= 3 }));
+    } else if (field === 'date') {
+      const isValidDate = /^\d{2}\/\d{2}\/\d{4}$/.test(value) || value.includes('-');
+      setValidation(prev => ({ ...prev, date: isValidDate }));
+    }
+  };
+
+  const getFilteredSuggestions = (input: string, suggestions: string[]) => {
+    if (!input.trim()) return suggestions.slice(0, 5);
+    return suggestions
+      .filter(item => item.toLowerCase().includes(input.toLowerCase()))
+      .slice(0, 8);
+  };
+
+  const selectSuggestion = (field: string, value: string) => {
+    updateField(field, value);
+    setShowTeamSuggestions(null);
+    setShowStadiumSuggestions(false);
+    Keyboard.dismiss();
+  };
+
+  const formatDateForDisplay = (dateString: string) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR');
+  };
+
+  const canAdvanceToNextStep = () => {
+    if (currentStep === 0) {
+      return formData.homeTeam && formData.awayTeam && formData.stadium && formData.date;
+    } else if (currentStep === 1) {
+      return formData.currentSection && formData.currentRow && formData.currentSeat;
+    }
+    return true;
+  };
+
+  const nextStep = () => {
+    if (canAdvanceToNextStep() && currentStep < 2) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 0) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  // Suggestions filtrées
+  const teamSuggestions = useMemo(() => {
+    const input = showTeamSuggestions === 'home' ? formData.homeTeam : formData.awayTeam;
+    return getFilteredSuggestions(input, POPULAR_TEAMS);
+  }, [formData.homeTeam, formData.awayTeam, showTeamSuggestions]);
+
+  const stadiumSuggestions = useMemo(() => {
+    return getFilteredSuggestions(formData.stadium, POPULAR_STADIUMS);
+  }, [formData.stadium]);
 
   const handleSave = async () => {
     // Validation des champs obligatoires
@@ -132,6 +241,7 @@ const AddTicketScreen = () => {
         homeTeam: '',
         awayTeam: '',
         stadium: '',
+        competition: 'Ligue 1',
         date: '',
         time: '',
         currentSection: '',
@@ -144,6 +254,7 @@ const AddTicketScreen = () => {
         wantedSeat: '',
         price: '',
       });
+      setCurrentStep(0);
       
       // Retourner à l'écran précédent après un délai
       setTimeout(() => {
@@ -159,19 +270,78 @@ const AddTicketScreen = () => {
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.form}>
-        <Text style={styles.sectionTitle}>Informations du match</Text>
+    <View style={styles.container}>
+      {/* Indicateur d'étapes */}
+      <View style={styles.stepIndicator}>
+        {['Match', 'Places', 'Description'].map((step, index) => (
+          <View key={index} style={styles.stepContainer}>
+            <View style={[
+              styles.stepCircle, 
+              index <= currentStep ? styles.stepCircleActive : styles.stepCircleInactive
+            ]}>
+              <Text style={[
+                styles.stepNumber,
+                index <= currentStep ? styles.stepNumberActive : styles.stepNumberInactive
+              ]}>
+                {index + 1}
+              </Text>
+            </View>
+            <Text style={[
+              styles.stepText,
+              index <= currentStep ? styles.stepTextActive : styles.stepTextInactive
+            ]}>
+              {step}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      <ScrollView style={styles.form}>
+        {/* Étape 1: Informations du match */}
+        {currentStep === 0 && (
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>📋 Informations du match</Text>
+            <Text style={styles.stepSubtitle}>Renseignez les détails de votre match</Text>
+
+            {/* Sélection de compétition */}
+            <TouchableOpacity 
+              style={styles.competitionButton}
+              onPress={() => setShowCompetitionModal(true)}
+            >
+              <Text style={styles.competitionButtonText}>{formData.competition}</Text>
+              <Ionicons name="chevron-down" size={20} color="#666" />
+            </TouchableOpacity>
         
-        <View style={styles.inputGroup}>
-          <Text style={styles.label}>Équipe domicile *</Text>
-          <TextInput
-            style={styles.input}
-            value={formData.homeTeam}
-            onChangeText={(text) => setFormData({ ...formData, homeTeam: text })}
-            placeholder="Ex: Paris Saint-Germain"
-          />
-        </View>
+            {/* Équipe domicile avec suggestions */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Équipe domicile *</Text>
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={[styles.input, validation.homeTeam && styles.inputValid]}
+                  value={formData.homeTeam}
+                  onChangeText={(text) => updateField('homeTeam', text)}
+                  onFocus={() => setShowTeamSuggestions('home')}
+                  placeholder="Ex: Paris Saint-Germain"
+                />
+                {validation.homeTeam && (
+                  <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
+                )}
+              </View>
+              
+              {showTeamSuggestions === 'home' && teamSuggestions.length > 0 && (
+                <View style={styles.suggestionsContainer}>
+                  {teamSuggestions.map((team, index) => (
+                    <TouchableOpacity
+                      key={index}
+                      style={styles.suggestionItem}
+                      onPress={() => selectSuggestion('homeTeam', team)}
+                    >
+                      <Text style={styles.suggestionText}>{team}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+            </View>
 
         <View style={styles.inputGroup}>
           <Text style={styles.label}>Équipe visiteur *</Text>
@@ -439,3 +609,6 @@ const styles = StyleSheet.create({
 });
 
 export default AddTicketScreen;
+
+// Version améliorée disponible dans AddTicketScreenImproved.tsx
+// Pour l'activer, remplacer l'import dans la navigation
