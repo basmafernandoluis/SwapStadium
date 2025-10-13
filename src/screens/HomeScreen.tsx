@@ -344,6 +344,13 @@ const HomeScreen = () => {
                 color={colors.accent}
                 onPress={() => navigation.navigate('Exchanges' as never)}
               />
+              <QuickActionCard
+                icon="football"
+                title="🏈 Test API Football"
+                subtitle="Testez le sélecteur de matchs"
+                color="#ff6b35"
+                onPress={() => navigation.navigate('FootballApiTest' as never)}
+              />
             </View>
           </View>
         )}

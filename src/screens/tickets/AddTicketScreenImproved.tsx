@@ -21,6 +21,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useGlobalToast } from '../../contexts/ToastContext';
 import { TicketService } from '../../services/ticketService';
 import type { CreateTicketData } from '../../services/ticketService';
+import CompetitionMatchSelector from '../../components/CompetitionMatchSelector';
+import FootballApiService, { FootballMatch } from '../../services/footballApiService';
 
 // Données de suggestions pour améliorer l'UX
 const POPULAR_TEAMS = [
@@ -71,6 +73,9 @@ const AddTicketScreenImproved = () => {
   const [showTeamSuggestions, setShowTeamSuggestions] = useState<'home' | 'away' | null>(null);
   const [showStadiumSuggestions, setShowStadiumSuggestions] = useState(false);
   const [showCompetitionModal, setShowCompetitionModal] = useState(false);
+  const [showMatchSelector, setShowMatchSelector] = useState(false);
+  const [useApiData, setUseApiData] = useState(false);
+  const [selectedMatch, setSelectedMatch] = useState<FootballMatch | null>(null);
   
   const [formData, setFormData] = useState({
     homeTeam: '',
