@@ -12,6 +12,7 @@ import { firestore } from '../../services/firebase';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import GuestPrompt from '../../components/GuestPrompt';
 
+
 interface DecoratedExchange extends ExchangeRequest { fromTitle?: string; toTitle?: string; selectedFromTitle?: string; }
 
 // Error boundary to prevent a rendering exception from crashing the whole screen
@@ -46,6 +47,87 @@ const ExchangesScreen: React.FC = () => {
   const { user } = useAuth();
   const myUid = (user as any)?.uid || (user as any)?.id || AuthService.getCurrentUser()?.uid || null;
   const { showError, showSuccess } = useGlobalToast();
+
+  // Fonction pour obtenir le drapeau selon les équipes
+  const getTeamFlag = (homeTeam: string, awayTeam: string) => {
+    const teams = (homeTeam + ' ' + awayTeam).toLowerCase();
+    
+    // Drapeaux spécifiques par équipe
+    if (teams.includes('maroc') || teams.includes('morocco')) return '🇲🇦';
+    if (teams.includes('egypte') || teams.includes('egypt')) return '🇪🇬';
+    if (teams.includes('algérie') || teams.includes('algeria')) return '🇩🇿';
+    if (teams.includes('tunisia') || teams.includes('tunisie')) return '🇹🇳';
+    if (teams.includes('senegal') || teams.includes('sénégal')) return '🇸🇳';
+    if (teams.includes('cameroun') || teams.includes('cameroon')) return '🇨🇲';
+    if (teams.includes('nigeria')) return '🇳🇬';
+    if (teams.includes('ghana')) return '🇬🇭';
+    if (teams.includes('mali')) return '🇲🇱';
+    if (teams.includes('burkina')) return '🇧🇫';
+    if (teams.includes('côte') || teams.includes('ivoire') || teams.includes('ivory')) return '🇨🇮';
+    
+    // Équipes européennes
+    if (teams.includes('france')) return '🇫🇷';
+    if (teams.includes('espagne') || teams.includes('spain')) return '🇪🇸';
+    if (teams.includes('portugal')) return '🇵🇹';
+    if (teams.includes('italie') || teams.includes('italy')) return '🇮🇹';
+    if (teams.includes('allemagne') || teams.includes('germany')) return '🇩🇪';
+    if (teams.includes('angleterre') || teams.includes('england')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
+    if (teams.includes('belgique') || teams.includes('belgium')) return '🇧🇪';
+    if (teams.includes('pays-bas') || teams.includes('netherlands')) return '🇳🇱';
+    
+    // Drapeaux par défaut selon la compétition
+    return '⚽'; // Icône générique
+  };
+
+  // Fonction pour obtenir la couleur et l'icône selon la compétition
+  const getCompetitionStyle = (competition: string, homeTeam?: string, awayTeam?: string) => {
+    const comp = competition.toLowerCase();
+    
+    if (comp.includes('can') || comp.includes('caf') || comp.includes('maroc') || comp.includes('morocco') || comp.includes('africa')) {
+      return {
+        gradient: ['#800000', '#b91c1c'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'CAN 2025',
+        badgeColor: '#fbbf24'
+      };
+    } else if (comp.includes('champions') || comp.includes('uefa') || comp.includes('champion')) {
+      return {
+        gradient: ['#010159', '#1e40af'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'UCL',
+        badgeColor: '#3b82f6'
+      };
+    } else if (comp.includes('world') || comp.includes('mondial') || comp.includes('coupe du monde')) {
+      return {
+        gradient: ['#4c1d95', '#7c3aed'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'World Cup',
+        badgeColor: '#8b5cf6'
+      };
+    } else if (comp.includes('liga') || comp.includes('laliga')) {
+      return {
+        gradient: ['#dc2626', '#ef4444'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'LaLiga',
+        badgeColor: '#f87171'
+      };
+    } else if (comp.includes('premier') || comp.includes('epl')) {
+      return {
+        gradient: ['#059669', '#10b981'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'EPL',
+        badgeColor: '#34d399'
+      };
+    }
+    
+    // Style par défaut
+    return {
+      gradient: ['#6b7280', '#9ca3af'],
+      icon: '⚽',
+      badge: 'Match',
+      badgeColor: '#d1d5db'
+    };
+  };
   const [incoming, setIncoming] = useState<DecoratedExchange[]>([]);
   const [outgoing, setOutgoing] = useState<DecoratedExchange[]>([]);
   const [loading, setLoading] = useState(true);
@@ -400,22 +482,36 @@ const ExchangesScreen: React.FC = () => {
   const renderReq = ({ item }: { item: DecoratedExchange }) => {
     const isIncoming = !!myUid && item.toUserId === myUid;
     const isOutgoing = !!myUid && item.fromUserId === myUid;
-  const counterpartUid = myUid ? (item.fromUserId === myUid ? item.toUserId : item.fromUserId) : null;
-  const raw = counterpartUid ? rawCounterpartsRef.current[counterpartUid] : undefined;
-  const isRawLoading = counterpartUid ? rawStatusRef.current[counterpartUid] === 'loading' : false;
+    const counterpartUid = myUid ? (item.fromUserId === myUid ? item.toUserId : item.fromUserId) : null;
+    const raw = counterpartUid ? rawCounterpartsRef.current[counterpartUid] : undefined;
+    const isRawLoading = counterpartUid ? rawStatusRef.current[counterpartUid] === 'loading' : false;
     
     // Safe string rendering
     const safeString = (val: any) => val ? String(val) : '';
     const fromTitle = safeString(item.selectedFromTitle || item.fromTitle || item.fromTicketId);
     const toTitle = safeString(item.toTitle || item.toTicketId);
     
+    // Extraire les détails des billets pour le style
+    const fromTicketInfo = fromTitle.split(' vs ');
+    const toTicketInfo = toTitle.split(' vs ');
+    
+    // Obtenir le style de compétition basé sur les titres
+    const fromCompStyle = getCompetitionStyle('can', fromTicketInfo[0], fromTicketInfo[1]);
+    const toCompStyle = getCompetitionStyle('can', toTicketInfo[0], toTicketInfo[1]);
+    
     return (
       <View style={styles.reqCard}>
-        <View style={styles.rowBetween}>
-          <View style={{flex:1}}>
-            <Text style={styles.reqTitle} numberOfLines={1}>{fromTitle}</Text>
-            <Ionicons name="swap-horizontal" size={16} color={colors.primary} style={{marginVertical:4}} />
-            <Text style={styles.reqTitle} numberOfLines={1}>{toTitle}</Text>
+        {/* En-tête avec type d'échange et statut */}
+        <View style={styles.exchangeHeader}>
+          <View style={styles.exchangeTypeContainer}>
+            <Ionicons 
+              name={isIncoming ? "arrow-down-circle" : "arrow-up-circle"} 
+              size={20} 
+              color={isIncoming ? colors.success : colors.primary} 
+            />
+            <Text style={styles.exchangeType}>
+              {isIncoming ? "Demande reçue" : "Demande envoyée"}
+            </Text>
           </View>
           <View style={[styles.statusBadge, {backgroundColor:
             item.status==='pending'? colors.status.pending :
@@ -425,8 +521,66 @@ const ExchangesScreen: React.FC = () => {
             <Text style={styles.statusText}>{safeString(item.status)}</Text>
           </View>
         </View>
-        {item.message ? <Text style={styles.message} numberOfLines={2}>{safeString(item.message)}</Text> : null}
-        <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString('fr-FR')}</Text>
+
+        {/* Section des billets avec style amélioré */}
+        <View style={styles.ticketsSection}>
+          {/* Billet source */}
+          <View style={[styles.ticketCard, { 
+            backgroundColor: fromCompStyle.gradient[0],
+            borderLeftColor: fromCompStyle.gradient[1],
+            borderLeftWidth: 4
+          }]}>
+            <View style={styles.ticketHeader}>
+              <Text style={styles.competitionFlag}>{fromCompStyle.icon}</Text>
+              <View style={[styles.competitionBadge, { backgroundColor: fromCompStyle.badgeColor }]}>
+                <Text style={styles.competitionBadgeText}>{fromCompStyle.badge}</Text>
+              </View>
+            </View>
+            <Text style={styles.ticketTitle} numberOfLines={2}>{fromTitle}</Text>
+            <Text style={styles.ticketLabel}>
+              {isIncoming ? "Billet proposé" : "Mon billet"}
+            </Text>
+          </View>
+
+          {/* Flèche d'échange */}
+          <View style={styles.swapArrow}>
+            <Ionicons name="swap-horizontal" size={24} color={colors.primary} />
+          </View>
+
+          {/* Billet cible */}
+          <View style={[styles.ticketCard, { 
+            backgroundColor: toCompStyle.gradient[0],
+            borderLeftColor: toCompStyle.gradient[1],
+            borderLeftWidth: 4
+          }]}>
+            <View style={styles.ticketHeader}>
+              <Text style={styles.competitionFlag}>{toCompStyle.icon}</Text>
+              <View style={[styles.competitionBadge, { backgroundColor: toCompStyle.badgeColor }]}>
+                <Text style={styles.competitionBadgeText}>{toCompStyle.badge}</Text>
+              </View>
+            </View>
+            <Text style={styles.ticketTitle} numberOfLines={2}>{toTitle}</Text>
+            <Text style={styles.ticketLabel}>
+              {isIncoming ? "Mon billet" : "Billet demandé"}
+            </Text>
+          </View>
+        </View>
+
+        {/* Message et informations */}
+        <View style={styles.infoSection}>
+          {item.message && (
+            <View style={styles.messageContainer}>
+              <Ionicons name="chatbubble-outline" size={14} color={colors.textSecondary} />
+              <Text style={styles.message} numberOfLines={3}>{safeString(item.message)}</Text>
+            </View>
+          )}
+          <View style={styles.dateContainer}>
+            <Ionicons name="time-outline" size={12} color={colors.textSecondary} />
+            <Text style={styles.date}>
+              Créée le {new Date(item.createdAt).toLocaleDateString('fr-FR')}
+            </Text>
+          </View>
+        </View>
         {myUid && (item.status === 'pending' || item.status === 'accepted') && (
           <View style={styles.actionsRow}>
             {isIncoming && item.status === 'pending' && (
@@ -443,12 +597,20 @@ const ExchangesScreen: React.FC = () => {
               </>
             )}
             {isOutgoing && item.status === 'pending' && (
-              <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#9E9E9E'}]} onPress={()=>actOn('cancel', item.id!)}>
-                <Text style={styles.smallBtnText}>Annuler</Text>
-              </TouchableOpacity>
+              <>
+                <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#9E9E9E'}]} onPress={()=>actOn('cancel', item.id!)}>
+                  <Text style={styles.smallBtnText}>Annuler</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#374151'}]} onPress={()=>openDetails(item)}>
+                  <Text style={styles.smallBtnText}>Détails</Text>
+                </TouchableOpacity>
+              </>
             )}
             {item.status === 'accepted' && (isIncoming || isOutgoing) && (
               <>
+                <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#374151'}]} onPress={()=>openDetails(item)}>
+                  <Text style={styles.smallBtnText}>Détails</Text>
+                </TouchableOpacity>
                 {isOutgoing && (
                   <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#9E9E9E'}]} onPress={()=>actOn('cancel', item.id!)}>
                     <Text style={styles.smallBtnText}>Annuler</Text>
@@ -618,6 +780,16 @@ const ExchangesScreen: React.FC = () => {
             })()}
           </View>
         )}
+        
+        {/* Bouton Détails toujours disponible pour les échanges terminés ou autres statuts */}
+        {myUid && (isIncoming || isOutgoing) && (item.status === 'completed' || item.status === 'rejected' || item.status === 'cancelled') && (
+          <View style={styles.actionsRow}>
+            <TouchableOpacity style={[styles.smallBtn, {backgroundColor:'#374151'}]} onPress={()=>openDetails(item)}>
+              <Text style={styles.smallBtnText}>Détails</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        
   {!myUid && <Text style={{marginTop:6,color: colors.error,fontSize:11}}>Non connecté: actions cachées</Text>}
   {myUid && !(isIncoming || isOutgoing) && <Text style={{marginTop:6,color: colors.error,fontSize:11}}>Note: cette demande ne vous appartient pas (uid: {myUid?.slice?.(0,6)}…)</Text>}
       </View>
@@ -692,20 +864,37 @@ const ExchangesScreen: React.FC = () => {
           }
         }}
         renderSectionHeader={({ section }) => (
-          <View style={styles.sectionHeader}>
-            <Ionicons
-              name={section.key === 'incoming' ? 'arrow-down-circle' : 'arrow-up-circle'}
-              size={18}
-              color={section.key === 'incoming' ? colors.primaryDark : colors.status.accepted}
-              style={{marginRight:8}}
-            />
-            <Text style={{fontSize:14,fontWeight:'700',color: colors.textPrimary, marginRight:8}}>
-              {section.key === 'incoming' ? 'Entrantes' : 'Sortantes'}
-            </Text>
-            <View style={styles.countBadge}><Text style={styles.countBadgeText}>{section.data.length}</Text></View>
+          <View style={styles.sectionHeaderContainer}>
+            <View style={[styles.sectionHeaderGradient, {
+              backgroundColor: section.key === 'incoming' ? '#059669' : '#374151'
+            }]}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionHeaderLeft}>
+                  <Ionicons
+                    name={section.key === 'incoming' ? 'arrow-down-circle' : 'arrow-up-circle'}
+                    size={20}
+                    color="white"
+                  />
+                  <Text style={styles.sectionHeaderTitle}>
+                    {section.key === 'incoming' ? 'Demandes reçues' : 'Demandes envoyées'}
+                  </Text>
+                </View>
+                <View style={styles.sectionCountBadge}>
+                  <Text style={styles.sectionCountText}>{section.data.length}</Text>
+                </View>
+              </View>
+            </View>
           </View>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>Aucune demande</Text>}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="swap-horizontal-outline" size={48} color={colors.textSecondary} />
+            <Text style={styles.emptyTitle}>Aucune demande d'échange</Text>
+            <Text style={styles.emptySubtitle}>
+              Vos échanges de billets apparaîtront ici
+            </Text>
+          </View>
+        }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentContainerStyle={styles.list}
         stickySectionHeadersEnabled={false}
@@ -839,29 +1028,189 @@ const styles = StyleSheet.create({
   loading:{marginTop:8,color: colors.textSecondary},
   list:{padding:16},
   sectionTitle:{fontSize:18,fontWeight:'700',marginVertical:12,color: colors.textPrimary},
-  sectionHeader:{flexDirection:'row',alignItems:'center',marginTop:12,marginBottom:6},
+  // En-têtes de sections améliorés
+  sectionHeaderContainer:{
+    marginTop:16,
+    marginBottom:8,
+    marginHorizontal:-16
+  },
+  sectionHeaderGradient:{
+    paddingHorizontal:16,
+    paddingVertical:12
+  },
+  sectionHeader:{
+    flexDirection:'row',
+    alignItems:'center',
+    justifyContent:'space-between'
+  },
+  sectionHeaderLeft:{
+    flexDirection:'row',
+    alignItems:'center',
+    gap:10
+  },
+  sectionHeaderTitle:{
+    fontSize:16,
+    fontWeight:'700',
+    color:'white'
+  },
+  sectionCountBadge:{
+    backgroundColor:'rgba(255,255,255,0.2)',
+    borderRadius:12,
+    paddingHorizontal:10,
+    paddingVertical:4
+  },
+  sectionCountText:{
+    fontSize:12,
+    color:'white',
+    fontWeight:'700'
+  },
+  
+  // Anciens styles conservés pour compatibilité
   countBadge:{backgroundColor: colors.border,borderRadius:10,paddingHorizontal:8,paddingVertical:2},
   countBadgeText:{fontSize:12,color: colors.textPrimary,fontWeight:'700'},
   empty:{fontSize:14,color: colors.textSecondary,marginBottom:12},
-  reqCard:{backgroundColor: colors.surface,padding:14,borderRadius:10,marginBottom:12,shadowColor:'#000',shadowOpacity:0.06,shadowOffset:{width:0,height:2},shadowRadius:4,elevation:2},
+  emptyContainer:{
+    alignItems:'center',
+    justifyContent:'center',
+    padding:40,
+    marginTop:40
+  },
+  emptyTitle:{
+    fontSize:16,
+    fontWeight:'600',
+    color: colors.textPrimary,
+    marginTop:16,
+    textAlign:'center'
+  },
+  emptySubtitle:{
+    fontSize:14,
+    color: colors.textSecondary,
+    marginTop:8,
+    textAlign:'center',
+    lineHeight:20
+  },
+  
+  // Carte d'échange améliorée
+  reqCard:{
+    backgroundColor: colors.surface,
+    padding:16,
+    borderRadius:12,
+    marginBottom:16,
+    shadowColor:'#000',
+    shadowOpacity:0.08,
+    shadowOffset:{width:0,height:3},
+    shadowRadius:6,
+    elevation:3
+  },
+  
+  // En-tête de l'échange
+  exchangeHeader:{
+    flexDirection:'row',
+    justifyContent:'space-between',
+    alignItems:'center',
+    marginBottom:16
+  },
+  exchangeTypeContainer:{
+    flexDirection:'row',
+    alignItems:'center',
+    gap:8
+  },
+  exchangeType:{
+    fontSize:14,
+    fontWeight:'600',
+    color: colors.textPrimary
+  },
+  
+  // Section des billets
+  ticketsSection:{
+    flexDirection:'row',
+    alignItems:'center',
+    gap:12
+  },
+  ticketCard:{
+    flex:1,
+    padding:12,
+    borderRadius:10,
+    minHeight:90
+  },
+  ticketHeader:{
+    flexDirection:'row',
+    justifyContent:'space-between',
+    alignItems:'center',
+    marginBottom:8
+  },
+  competitionFlag:{
+    fontSize:18
+  },
+  competitionBadge:{
+    paddingHorizontal:8,
+    paddingVertical:2,
+    borderRadius:8
+  },
+  competitionBadgeText:{
+    fontSize:10,
+    fontWeight:'700',
+    color:'#000'
+  },
+  ticketTitle:{
+    fontSize:13,
+    fontWeight:'700',
+    color:'white',
+    marginBottom:4,
+    lineHeight:16
+  },
+  ticketLabel:{
+    fontSize:10,
+    color:'rgba(255,255,255,0.8)',
+    fontWeight:'500'
+  },
+  swapArrow:{
+    alignItems:'center',
+    justifyContent:'center',
+    width:40,
+    height:40,
+    borderRadius:20,
+    backgroundColor: colors.background
+  },
+  
+  // Section des informations
+  infoSection:{
+    marginTop:12,
+    gap:8
+  },
+  messageContainer:{
+    flexDirection:'row',
+    alignItems:'flex-start',
+    gap:8,
+    padding:10,
+    backgroundColor: colors.background,
+    borderRadius:8
+  },
+  dateContainer:{
+    flexDirection:'row',
+    alignItems:'center',
+    gap:6
+  },
+  
+  // Styles existants adaptés
   rowBetween:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start'},
   reqTitle:{fontSize:14,fontWeight:'600',color: colors.textPrimary},
-  statusBadge:{paddingHorizontal:10,paddingVertical:4,borderRadius:12},
-  statusText:{color:'white',fontSize:12,fontWeight:'600',textTransform:'capitalize'},
-  message:{marginTop:6,fontSize:12,color: colors.textSecondary},
-  date:{marginTop:6,fontSize:11,color: colors.textSecondary}
-  ,actionsRow:{flexDirection:'row',marginTop:10,gap:8}
-  ,smallBtn:{paddingVertical:6,paddingHorizontal:12,borderRadius:6}
+  statusBadge:{paddingHorizontal:12,paddingVertical:6,borderRadius:16},
+  statusText:{color:'white',fontSize:11,fontWeight:'700',textTransform:'uppercase'},
+  message:{flex:1,fontSize:12,color: colors.textSecondary,lineHeight:16},
+  date:{fontSize:11,color: colors.textSecondary}
+  ,actionsRow:{flexDirection:'row',marginTop:16,gap:10,flexWrap:'wrap'}
+  ,smallBtn:{paddingVertical:10,paddingHorizontal:16,borderRadius:8,minWidth:80,alignItems:'center'}
   ,smallBtnText:{color:'white',fontSize:12,fontWeight:'600'}
-  ,confirmBanner:{marginTop:8,backgroundColor:'#f0f9ff',borderRadius:10,padding:12,borderWidth:1,borderColor:'#bae6fd'}
-  ,confirmHeader:{flexDirection:'row',alignItems:'center',marginBottom:8}
-  ,confirmTitle:{fontSize:14,fontWeight:'700',color: colors.info,marginLeft:6}
-  ,confirmRow:{flexDirection:'row',alignItems:'center',gap:8,paddingVertical:4}
+  ,confirmBanner:{marginTop:12,backgroundColor:'#f0f9ff',borderRadius:12,padding:14,borderWidth:1,borderColor:'#bae6fd'}
+  ,confirmHeader:{flexDirection:'row',alignItems:'center',marginBottom:10}
+  ,confirmTitle:{fontSize:14,fontWeight:'700',color: colors.info,marginLeft:8}
+  ,confirmRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:5}
   ,confirmText:{fontSize:12,color: colors.textSecondary}
   ,confirmTextDone:{color: colors.success,fontWeight:'700'}
-  ,confirmHint:{marginTop:6,fontSize:11,color: colors.textSecondary}
-  ,qBtn:{flexDirection:'row',alignItems:'center',paddingVertical:8,paddingHorizontal:12,borderRadius:8}
-  ,qBtnText:{color:'#fff',fontSize:12,fontWeight:'700',marginLeft:6}
+  ,confirmHint:{marginTop:8,fontSize:11,color: colors.textSecondary,lineHeight:15}
+  ,qBtn:{flexDirection:'row',alignItems:'center',paddingVertical:10,paddingHorizontal:14,borderRadius:10}
+  ,qBtnText:{color:'#fff',fontSize:12,fontWeight:'700',marginLeft:8}
 });
 
 export default ExchangesScreen;

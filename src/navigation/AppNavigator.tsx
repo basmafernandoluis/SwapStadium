@@ -23,7 +23,6 @@ import FirebaseTestScreen from '../screens/FirebaseTestScreen';
 import SignupTestScreen from '../screens/SignupTestScreen';
 import AddTicketTestScreen from '../screens/AddTicketTestScreen';
 import NavigationTestScreen from '../screens/NavigationTestScreen';
-import FootballApiTestScreen from '../screens/FootballApiTestScreen';
 
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from '../hooks/useTranslation';
@@ -37,9 +36,8 @@ export type RootStackParamList = {
   SignupTest: undefined;
   AddTicketTest: undefined;
   NavigationTest: undefined;
-  FootballApiTest: undefined;
   Home: undefined;
-  Search: undefined;
+  Search: { searchQuery?: string; eventFilter?: string; competitionFilter?: string } | undefined;
   AddTicket: undefined;
   MyTickets: undefined;
   Exchanges?: { focusRequestId?: string } | undefined; // permet de cibler une demande depuis une notification
@@ -65,7 +63,6 @@ const AuthStack = () => {
       <Stack.Screen name="SignupTest" component={SignupTestScreen} />
       <Stack.Screen name="AddTicketTest" component={AddTicketTestScreen} />
       <Stack.Screen name="NavigationTest" component={NavigationTestScreen} />
-      <Stack.Screen name="FootballApiTest" component={FootballApiTestScreen} options={{ headerTitle: 'Test API Football' }} />
       <Stack.Screen name="Terms" component={TermsScreen} />
     </Stack.Navigator>
   );
@@ -191,11 +188,6 @@ const MainStack = () => {
         component={TermsScreen}
         options={{ headerTitle: () => <Text style={{fontSize:16,fontWeight:'600'}}>{t('terms.title')}</Text> }}
       />
-      <Stack.Screen 
-        name="FootballApiTest" 
-        component={FootballApiTestScreen}
-        options={{ headerTitle: () => <Text style={{fontSize:16,fontWeight:'600'}}>🏈 Test API Football</Text> }}
-      />
     </Stack.Navigator>
   );
 };
@@ -223,7 +215,6 @@ export const AppNavigator = () => {
       SignupTestScreen,
       AddTicketTestScreen,
       NavigationTestScreen,
-      FootballApiTestScreen,
     };
     Object.entries(screens).forEach(([name, C]) => {
       if (!C || (typeof C !== 'function' && typeof C !== 'object')) {

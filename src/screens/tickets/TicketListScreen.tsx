@@ -21,6 +21,79 @@ const TicketListScreen: React.FC<TicketListScreenProps> = ({ navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Fonction pour obtenir le drapeau selon les équipes
+  const getTeamFlag = (homeTeam: string, awayTeam: string) => {
+    const teams = (homeTeam + ' ' + awayTeam).toLowerCase();
+    
+    // Drapeaux spécifiques par équipe
+    if (teams.includes('maroc') || teams.includes('morocco')) return '🇲🇦';
+    if (teams.includes('egypte') || teams.includes('egypt')) return '🇪🇬';
+    if (teams.includes('algérie') || teams.includes('algeria')) return '🇩🇿';
+    if (teams.includes('tunisia') || teams.includes('tunisie')) return '🇹🇳';
+    if (teams.includes('senegal') || teams.includes('sénégal')) return '🇸🇳';
+    if (teams.includes('cameroun') || teams.includes('cameroon')) return '🇨🇲';
+    if (teams.includes('nigeria')) return '🇳🇬';
+    if (teams.includes('ghana')) return '🇬🇭';
+    if (teams.includes('mali')) return '🇲🇱';
+    if (teams.includes('burkina')) return '🇧🇫';
+    if (teams.includes('côte') || teams.includes('ivoire') || teams.includes('ivory')) return '🇨🇮';
+    
+    // Équipes européennes
+    if (teams.includes('france')) return '🇫🇷';
+    if (teams.includes('espagne') || teams.includes('spain')) return '🇪🇸';
+    if (teams.includes('portugal')) return '🇵🇹';
+    if (teams.includes('italie') || teams.includes('italy')) return '🇮🇹';
+    if (teams.includes('allemagne') || teams.includes('germany')) return '🇩🇪';
+    if (teams.includes('angleterre') || teams.includes('england')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
+    if (teams.includes('belgique') || teams.includes('belgium')) return '🇧🇪';
+    if (teams.includes('pays-bas') || teams.includes('netherlands')) return '🇳🇱';
+    
+    // Drapeaux par défaut selon la compétition
+    return '⚽'; // Icône générique
+  };
+
+  // Fonction pour obtenir la couleur et l'icône selon la compétition
+  const getCompetitionStyle = (competition: string, homeTeam?: string, awayTeam?: string) => {
+    const comp = competition.toLowerCase();
+    
+    if (comp.includes('can') || comp.includes('caf') || comp.includes('maroc') || comp.includes('morocco') || comp.includes('africa')) {
+      return {
+        gradient: ['#800000', '#b91c1c'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'CAN 2025',
+        badgeColor: '#fbbf24'
+      };
+    } else if (comp.includes('champions') || comp.includes('uefa') || comp.includes('champion')) {
+      return {
+        gradient: ['#010159', '#1e40af'],
+        icon: '⚽',
+        badge: 'UCL',
+        badgeColor: '#059669'
+      };
+    } else if (comp.includes('liga') || comp.includes('spain') || comp.includes('espagne')) {
+      return {
+        gradient: ['#dc2626', '#ef4444'],
+        icon: '🔥',
+        badge: 'LA LIGA',
+        badgeColor: '#f59e0b'
+      };
+    } else if (comp.includes('world') || comp.includes('fifa') || comp.includes('mondial')) {
+      return {
+        gradient: ['#7c3aed', '#8b5cf6'],
+        icon: '🌍',
+        badge: 'WORLD CUP',
+        badgeColor: '#06b6d4'
+      };
+    } else {
+      return {
+        gradient: ['#374151', '#4b5563'],
+        icon: '⚽',
+        badge: 'MATCH',
+        badgeColor: '#6b7280'
+      };
+    }
+  };
+
   useEffect(() => {
     loadTickets();
   }, []);
@@ -100,54 +173,147 @@ const TicketListScreen: React.FC<TicketListScreenProps> = ({ navigation }) => {
     }
   };
 
-  const renderTicketItem = ({ item }: { item: Ticket }) => (
-    <TouchableOpacity 
-      style={styles.ticketCard}
-  onPress={() => navigation.navigate('TicketDetails', { ticketId: item.id })}
-    >
-      <View style={styles.ticketHeader}>
-        <Text style={styles.ticketTitle} numberOfLines={1}>
-          {item.title}
+  const renderTicketItem = ({ item }: { item: Ticket }) => {
+    const compStyle = getCompetitionStyle(item.match.competition, item.match.homeTeam, item.match.awayTeam);
+    
+    return (
+      <TouchableOpacity 
+        style={[styles.ticketCard, { 
+          backgroundColor: compStyle.gradient[0],
+          borderLeftColor: compStyle.gradient[1],
+          borderLeftWidth: 5
+        }]}
+        onPress={() => navigation.navigate('TicketDetails', { ticketId: item.id })}
+        activeOpacity={0.8}
+      >
+        {/* Badge de compétition */}
+        <View style={{ 
+          position: 'absolute', 
+          top: 12, 
+          right: 12, 
+          backgroundColor: compStyle.badgeColor, 
+          paddingHorizontal: 10, 
+          paddingVertical: 5, 
+          borderRadius: 15,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.3,
+          shadowRadius: 3,
+          elevation: 5
+        }}>
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 11, 
+            fontWeight: 'bold',
+            letterSpacing: 0.5
+          }}>{compStyle.badge}</Text>
+        </View>
+
+        {/* Badge de statut */}
+        <View style={{ 
+          position: 'absolute', 
+          top: 12, 
+          left: 12, 
+          backgroundColor: getStatusColor(item.status), 
+          paddingHorizontal: 10, 
+          paddingVertical: 5, 
+          borderRadius: 15,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.3,
+          shadowRadius: 3,
+          elevation: 5
+        }}>
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 11, 
+            fontWeight: 'bold',
+            letterSpacing: 0.5
+          }}>{getStatusText(item.status)}</Text>
+        </View>
+
+        {/* Titre du match - style amélioré */}
+        <View style={{ 
+          marginBottom: 16, 
+          marginTop: 12, 
+          marginHorizontal: 100, // Espace pour les deux badges
+          alignItems: 'center',
+          minHeight: 60,
+          justifyContent: 'center'
+        }}>
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 18,
+            fontWeight: 'bold', 
+            textAlign: 'center', 
+            textShadowColor: 'rgba(0, 0, 0, 0.4)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 3,
+            lineHeight: 22,
+            maxWidth: '100%'
+          }} numberOfLines={2} adjustsFontSizeToFit={true}>
+            {compStyle.icon} {item.title}
+          </Text>
+        </View>
+        
+        {/* Informations du match */}
+        <Text style={{ 
+          color: 'rgba(255,255,255,0.9)', 
+          fontSize: 14,
+          fontWeight: '500',
+          marginBottom: 12,
+          textAlign: 'center'
+        }}>
+          {TicketService.formatMatch(item.match)}
         </Text>
-        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
-          <Text style={styles.statusText}>
-            {getStatusText(item.status)}
-          </Text>
+        
+        {/* Informations des places - compact */}
+        <View style={{ marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <Ionicons name="ticket" size={12} color="rgba(255,255,255,0.8)" />
+            <Text style={{ 
+              color: 'rgba(255,255,255,0.8)', 
+              marginLeft: 4,
+              fontSize: 12,
+              fontWeight: '500'
+            }}>Actuelle: {TicketService.formatSeat(item.currentSeat)}</Text>
+          </View>
+          
+          {item.desiredSeat && (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="heart" size={12} color="rgba(255,255,255,0.8)" />
+              <Text style={{ 
+                color: 'rgba(255,255,255,0.8)', 
+                marginLeft: 4,
+                fontSize: 12,
+                fontWeight: '500'
+              }}>Désirée: {TicketService.formatSeat(item.desiredSeat)}</Text>
+            </View>
+          )}
         </View>
-      </View>
-      
-      <Text style={styles.matchText}>
-        {TicketService.formatMatch(item.match)}
-      </Text>
-      
-      <View style={styles.seatInfo}>
-        <View style={styles.seatRow}>
-          <Text style={styles.seatLabel}>Place actuelle:</Text>
-          <Text style={styles.seatValue}>
-            {TicketService.formatSeat(item.currentSeat)}
+        
+        {/* Footer */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ 
+            color: 'rgba(255,255,255,0.7)', 
+            fontSize: 11,
+          }}>
+            Créé le {item.createdAt.toLocaleDateString('fr-FR')}
           </Text>
+          <TouchableOpacity
+            onPress={() => handleDeleteTicket(item.id!)}
+            style={{ 
+              backgroundColor: 'rgba(255, 87, 34, 0.2)',
+              padding: 8,
+              borderRadius: 8
+            }}
+          >
+            <Ionicons name="trash-outline" size={16} color="#FF5722" />
+          </TouchableOpacity>
         </View>
-        <View style={styles.seatRow}>
-          <Text style={styles.seatLabel}>Place désirée:</Text>
-          <Text style={styles.seatValue}>
-            {TicketService.formatSeat(item.desiredSeat)}
-          </Text>
-        </View>
-      </View>
-      
-      <View style={styles.ticketFooter}>
-        <Text style={styles.dateText}>
-          Créé le {item.createdAt.toLocaleDateString('fr-FR')}
-        </Text>
-        <TouchableOpacity
-          onPress={() => handleDeleteTicket(item.id!)}
-          style={styles.deleteButton}
-        >
-          <Ionicons name="trash-outline" size={20} color="#FF5722" />
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
     return (

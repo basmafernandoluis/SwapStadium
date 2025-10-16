@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl, TouchableOpacity, ActivityIndicator, TextInput, Modal, ScrollView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useFocusEffect } from '@react-navigation/native';
 import { TicketService, Ticket } from '../../services/ticketService';
 import { ExchangeService } from '../../services/exchangeService';
 import { useGlobalToast } from '../../contexts/ToastContext';
@@ -9,6 +10,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { colors } from '../../theme';
+import { searchStore } from '../../store/searchStore';
 
 // Interface pour les filtres de recherche
 interface SearchFilters {
@@ -274,14 +276,39 @@ const PublicTicketsScreen: React.FC = () => {
 
   useEffect(() => {
     setLoading(true);
+    
+    // Charger les vraies données avec le système de couleurs
     const unsub = TicketService.subscribePublicActiveTickets({ limit: 100 }, (tks) => {
       // Masquer les billets de type "Don" pour le moment
       const onlyExchange = (tks || []).filter(t => (t as any).category !== 'giveaway');
       setAllTickets(onlyExchange);
       setLoading(false);
     });
+    
     return () => { unsub(); };
   }, []);
+
+  // Intégration avec le système de store pour les événements depuis HomeScreen
+  useFocusEffect(
+    useCallback(() => {
+      console.log('🔍 [PUBLICTICKETS] Screen focused - checking store parameters');
+      const storeParams = searchStore.getFilters();
+      console.log('🔍 [PUBLICTICKETS] Store parameters:', storeParams);
+      
+      if (storeParams.competitionFilter) {
+        console.log('🔍 [PUBLICTICKETS] Applying competition filter:', storeParams.competitionFilter);
+        setFilters(prev => ({
+          ...prev,
+          competition: storeParams.competitionFilter,
+          searchText: storeParams.searchQuery || ''
+        }));
+        
+        // Nettoyer les paramètres du store après utilisation
+        console.log('🔍 [PUBLICTICKETS] Clearing store parameters');
+        searchStore.clearFilters();
+      }
+    }, [])
+  );
 
   const onRefresh = async () => {
     // Avec snapshot temps réel, pas besoin de refetch; on simule juste un spinner court
@@ -305,25 +332,269 @@ const PublicTicketsScreen: React.FC = () => {
     }
   };
 
-  const renderItem = ({ item }: { item: Ticket }) => (
-    <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('TicketDetails', { ticketId: item.id! })}>
-      <View style={styles.header}>        
-        <Text style={styles.title} numberOfLines={1}>{item.match.homeTeam} vs {item.match.awayTeam}</Text>
-      </View>
-      <Text style={styles.stadium}>{item.match.stadium} • {new Date(item.match.date).toLocaleDateString('fr-FR')}</Text>
-      <Text style={styles.seat}>Section {item.currentSeat.section} - Rangée {item.currentSeat.row}</Text>
-      {!!item.desiredSeat && (
-        <Text style={styles.desired}>Souhaite: Section {item.desiredSeat.section}{item.desiredSeat.row && ` / Rangée ${item.desiredSeat.row}`}</Text>
-      )}
-      <Text style={styles.desc} numberOfLines={2}>{item.description}</Text>
-      {item.category === 'exchange' && (
-        <TouchableOpacity style={styles.exchangeBtn} onPress={() => handleQuickExchange(item)}>
-          <Ionicons name="swap-horizontal" size={16} color="white" />
-          <Text style={styles.exchangeBtnText}>Proposer un échange</Text>
-        </TouchableOpacity>
-      )}
-    </TouchableOpacity>
-  );
+  // Fonction pour obtenir le drapeau selon les équipes
+  const getTeamFlag = (homeTeam: string, awayTeam: string) => {
+    const teams = (homeTeam + ' ' + awayTeam).toLowerCase();
+    
+    // Drapeaux spécifiques par équipe
+    if (teams.includes('maroc') || teams.includes('morocco')) return '🇲🇦';
+    if (teams.includes('egypte') || teams.includes('egypt')) return '🇪🇬';
+    if (teams.includes('algérie') || teams.includes('algeria')) return '🇩🇿';
+    if (teams.includes('tunisia') || teams.includes('tunisie')) return '🇹🇳';
+    if (teams.includes('senegal') || teams.includes('sénégal')) return '🇸🇳';
+    if (teams.includes('cameroun') || teams.includes('cameroon')) return '🇨🇲';
+    if (teams.includes('nigeria')) return '🇳🇬';
+    if (teams.includes('ghana')) return '🇬🇭';
+    if (teams.includes('mali')) return '🇲🇱';
+    if (teams.includes('burkina')) return '🇧🇫';
+    if (teams.includes('côte') || teams.includes('ivoire') || teams.includes('ivory')) return '🇨🇮';
+    
+    // Équipes européennes
+    if (teams.includes('france')) return '🇫🇷';
+    if (teams.includes('espagne') || teams.includes('spain')) return '🇪🇸';
+    if (teams.includes('portugal')) return '🇵🇹';
+    if (teams.includes('italie') || teams.includes('italy')) return '🇮🇹';
+    if (teams.includes('allemagne') || teams.includes('germany')) return '🇩🇪';
+    if (teams.includes('angleterre') || teams.includes('england')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
+    if (teams.includes('belgique') || teams.includes('belgium')) return '🇧🇪';
+    if (teams.includes('pays-bas') || teams.includes('netherlands')) return '🇳🇱';
+    
+    // Drapeaux par défaut selon la compétition
+    return '⚽'; // Icône générique
+  };
+
+  // Fonction pour obtenir la couleur et l'icône selon la compétition
+  const getCompetitionStyle = (competition: string, homeTeam?: string, awayTeam?: string) => {
+    const comp = competition.toLowerCase();
+    
+    if (comp.includes('can') || comp.includes('caf') || comp.includes('maroc') || comp.includes('morocco') || comp.includes('africa')) {
+      return {
+        gradient: ['#800000', '#b91c1c'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'CAN 2025',
+        badgeColor: '#fbbf24'
+      };
+    } else if (comp.includes('champions') || comp.includes('uefa') || comp.includes('champion')) {
+      return {
+        gradient: ['#010159', '#1e40af'],
+        icon: '⚽',
+        badge: 'UCL',
+        badgeColor: '#059669'
+      };
+    } else if (comp.includes('liga') || comp.includes('spain') || comp.includes('espagne')) {
+      return {
+        gradient: ['#dc2626', '#ef4444'],
+        icon: '🔥',
+        badge: 'LA LIGA',
+        badgeColor: '#f59e0b'
+      };
+    } else if (comp.includes('world') || comp.includes('fifa') || comp.includes('mondial')) {
+      return {
+        gradient: ['#7c3aed', '#8b5cf6'],
+        icon: '🌍',
+        badge: 'WORLD CUP',
+        badgeColor: '#06b6d4'
+      };
+    } else if (comp.includes('premier') || comp.includes('england') || comp.includes('anglais')) {
+      return {
+        gradient: ['#3b0764', '#6b21a8'],
+        icon: '👑',
+        badge: 'PREMIER',
+        badgeColor: '#84cc16'
+      };
+    } else if (comp.includes('serie') || comp.includes('italy') || comp.includes('italien')) {
+      return {
+        gradient: ['#065f46', '#047857'],
+        icon: '🇮🇹',
+        badge: 'SERIE A',
+        badgeColor: '#ef4444'
+      };
+    } else {
+      return {
+        gradient: ['#374151', '#4b5563'],
+        icon: '⚽',
+        badge: 'MATCH',
+        badgeColor: '#6b7280'
+      };
+    }
+  };
+
+  const renderItem = ({ item }: { item: Ticket }) => {
+    const compStyle = getCompetitionStyle(item.match.competition, item.match.homeTeam, item.match.awayTeam);
+    
+    return (
+      <TouchableOpacity 
+        style={[styles.card, { 
+          backgroundColor: compStyle.gradient[0],
+          borderLeftColor: compStyle.gradient[1],
+          borderLeftWidth: 5
+        }]}
+        onPress={() => navigation.navigate('TicketDetails', { ticketId: item.id! })}
+        activeOpacity={0.8}
+      >
+        {/* Badge de compétition coloré */}
+        <View style={{ 
+          position: 'absolute', 
+          top: 12, 
+          right: 12, 
+          backgroundColor: compStyle.badgeColor, 
+          paddingHorizontal: 10, 
+          paddingVertical: 5, 
+          borderRadius: 15,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.3,
+          shadowRadius: 3,
+          elevation: 5
+        }}>
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 11, 
+            fontWeight: 'bold',
+            letterSpacing: 0.5
+          }}>{compStyle.badge}</Text>
+        </View>
+
+        {/* Header avec équipes en vertical - taille agrandie */}
+        <View style={{ 
+          marginBottom: 16, // Réduit de 20 à 16
+          marginTop: 10, // Réduit de 12 à 10 
+          marginRight: 100, 
+          alignItems: 'center',
+          minHeight: 85, // Réduit de 100 à 85 pour plus d'espace
+          justifyContent: 'center'
+        }}>
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 18, // Optimisé pour l'espace compacté
+            fontWeight: 'bold', 
+            textAlign: 'center', 
+            marginBottom: 6, // Réduit de 8 à 6
+            textShadowColor: 'rgba(0, 0, 0, 0.4)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 3,
+            lineHeight: 24, // Améliore l'espacement des lignes
+            maxWidth: '100%' // Assure que le texte ne déborde pas
+          }} numberOfLines={2} adjustsFontSizeToFit={true}>{item.match.homeTeam}</Text>
+          
+          <View style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.25)',
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+            borderRadius: 10,
+            marginVertical: 8, // Plus d'espacement vertical
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.2,
+            shadowRadius: 2,
+            elevation: 2
+          }}>
+            <Text style={{ 
+              fontSize: 14, // Légèrement agrandi
+              fontWeight: 'bold', 
+              color: 'white',
+              letterSpacing: 1.5
+            }}>VS</Text>
+          </View>
+          
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 18, // Optimisé pour l'espace compacté
+            fontWeight: 'bold', 
+            textAlign: 'center', 
+            marginTop: 8,
+            textShadowColor: 'rgba(0, 0, 0, 0.4)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 3,
+            lineHeight: 24, // Améliore l'espacement des lignes
+            maxWidth: '100%' // Assure que le texte ne déborde pas
+          }} numberOfLines={2} adjustsFontSizeToFit={true}>{item.match.awayTeam}</Text>
+        </View>
+
+        {/* Informations du match - compacte pour laisser place aux équipes */}
+        <View style={{ marginBottom: 14, marginTop: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
+            <Ionicons name="location" size={13} color="rgba(255,255,255,0.8)" />
+            <Text style={[styles.stadium, { 
+              color: 'rgba(255,255,255,0.9)', 
+              marginLeft: 5, 
+              flex: 1,
+              fontSize: 13, // Légèrement réduit pour faire de la place
+              fontWeight: '500'
+            }]} numberOfLines={1}>{item.match.stadium}</Text>
+          </View>
+          
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
+            <Ionicons name="calendar" size={13} color="rgba(255,255,255,0.8)" />
+            <Text style={[styles.stadium, { 
+              color: 'rgba(255,255,255,0.9)', 
+              marginLeft: 5,
+              fontSize: 13, // Légèrement réduit
+              fontWeight: '500'
+            }]}>{new Date(item.match.date).toLocaleDateString('fr-FR')}</Text>
+          </View>
+          
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Ionicons name="ticket" size={13} color="rgba(255,255,255,0.8)" />
+            <Text style={[styles.seat, { 
+              color: 'rgba(255,255,255,0.8)', 
+              marginLeft: 5,
+              fontSize: 12, // Légèrement réduit
+              fontWeight: '500'
+            }]}>Section {item.currentSeat.section} - Rangée {item.currentSeat.row}</Text>
+          </View>
+        </View>
+
+        {/* Description si présente */}
+        {item.description && (
+          <View style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+            padding: 10,
+            borderRadius: 8,
+            marginBottom: 10
+          }}>
+            <Text style={[styles.desc, { 
+              color: 'rgba(255,255,255,0.9)',
+              fontSize: 13,
+              lineHeight: 18,
+              fontStyle: 'italic'
+            }]} numberOfLines={2}>{item.description}</Text>
+          </View>
+        )}
+        {/* Bouton d'échange amélioré */}
+        {item.category === 'exchange' && (
+          <TouchableOpacity 
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(255,255,255,0.15)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.3)',
+              borderRadius: 10,
+              paddingVertical: 10,
+              paddingHorizontal: 16,
+              marginTop: 8,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.2,
+              shadowRadius: 3,
+              elevation: 3
+            }} 
+            onPress={() => handleQuickExchange(item)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="swap-horizontal" size={18} color="white" style={{ marginRight: 8 }} />
+            <Text style={[styles.exchangeBtnText, { 
+              fontSize: 14, 
+              fontWeight: '600',
+              letterSpacing: 0.5
+            }]}>Proposer un échange</Text>
+          </TouchableOpacity>
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   if (loading) {
     return (
@@ -392,7 +663,7 @@ const PublicTicketsScreen: React.FC = () => {
               style={styles.quickSearchButton}
               onPress={getNearbyEvents}
             >
-              <Ionicons name="location" size={16} color={colors.primary} />
+              <Ionicons name="location" size={14} color={colors.primary} />
               <Text style={styles.quickSearchText}>Près de moi</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -408,7 +679,7 @@ const PublicTicketsScreen: React.FC = () => {
                 }));
               }}
             >
-              <Ionicons name="calendar" size={16} color={colors.primary} />
+              <Ionicons name="calendar" size={14} color={colors.primary} />
               <Text style={styles.quickSearchText}>Cette semaine</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -427,36 +698,36 @@ const PublicTicketsScreen: React.FC = () => {
                 }));
               }}
             >
-              <Ionicons name="calendar-outline" size={16} color={colors.primary} />
+              <Ionicons name="calendar-outline" size={14} color={colors.primary} />
               <Text style={styles.quickSearchText}>Ce week-end</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.quickSearchButton}
               onPress={() => setFilters(prev => ({ ...prev, homeTeam: 'PSG' }))}
             >
-              <Ionicons name="star" size={16} color={colors.primary} />
+              <Ionicons name="star" size={14} color={colors.primary} />
               <Text style={styles.quickSearchText}>PSG</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.quickSearchButton}
               onPress={() => setFilters(prev => ({ ...prev, homeTeam: 'OM' }))}
             >
-              <Ionicons name="star" size={16} color={colors.primary} />
+              <Ionicons name="star" size={14} color={colors.primary} />
               <Text style={styles.quickSearchText}>OM</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.quickSearchButton}
               onPress={() => setFilters(prev => ({ ...prev, competition: 'Ligue 1' }))}
             >
-              <Ionicons name="trophy" size={16} color={colors.primary} />
+              <Ionicons name="trophy" size={14} color={colors.primary} />
               <Text style={styles.quickSearchText}>Ligue 1</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
       )}
 
-      {/* Suggestions rapides */}
-      {filters.searchText.length === 0 && suggestions.competitions.length > 0 && (
+      {/* Suggestions rapides - Supprimé pour plus d'espace vertical pour les cartes */}
+      {/* {filters.searchText.length === 0 && suggestions.competitions.length > 0 && (
         <View style={styles.suggestionsContainer}>
           <Text style={styles.suggestionsTitle}>Compétitions populaires</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.suggestionsList}>
@@ -471,7 +742,7 @@ const PublicTicketsScreen: React.FC = () => {
             ))}
           </ScrollView>
         </View>
-      )}
+      )} */}
 
       {/* Résultats */}
       <View style={styles.resultsContainer}>
@@ -674,7 +945,7 @@ const styles = StyleSheet.create({
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
+    padding: 12, // Réduit de 16 à 12
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -684,10 +955,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.background,
-    borderRadius: 25,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginRight: 12,
+    borderRadius: 20, // Réduit de 25 à 20
+    paddingHorizontal: 12, // Réduit de 16 à 12
+    paddingVertical: 8, // Réduit de 12 à 8
+    marginRight: 10, // Réduit de 12 à 10
   },
   searchIcon: {
     marginRight: 8,
@@ -752,8 +1023,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12, // Réduit de 16 à 12
+    paddingVertical: 8, // Réduit de 12 à 8
     backgroundColor: colors.surface,
   },
   resultsCount: {
@@ -777,7 +1048,19 @@ const styles = StyleSheet.create({
   center: { flex:1, alignItems:'center', justifyContent:'center', padding:24 },
   loading: { marginTop:12, color: colors.textSecondary },
   list: { padding:16 },
-  card: { backgroundColor: colors.surface, borderRadius:12, padding:14, marginBottom:14, shadowColor:'#000', shadowOpacity:0.06, shadowOffset:{width:0,height:2}, shadowRadius:4, elevation:2 },
+  card: { 
+    backgroundColor: colors.surface, 
+    borderRadius: 16, 
+    padding: 14, // Légèrement réduit pour optimiser l'espace
+    marginHorizontal: 12,
+    marginBottom: 12, // Réduit pour plus de cartes visibles
+    minHeight: 180, // Réduit de 200 à 180 pour optimiser l'espace
+    shadowColor: '#000', 
+    shadowOpacity: 0.12, 
+    shadowOffset: { width: 0, height: 4 }, 
+    shadowRadius: 8, 
+    elevation: 6 
+  },
   header: { flexDirection:'row', justifyContent:'space-between', alignItems:'center', marginBottom:6 },
   title: { fontSize:16, fontWeight:'600', flex:1, marginRight:8, color: colors.textPrimary },
   categoryBadge:{ paddingHorizontal:8, paddingVertical:4, borderRadius:10 },
@@ -899,27 +1182,27 @@ const styles = StyleSheet.create({
   },
   quickSearchContainer: {
     backgroundColor: '#FFFFFF',
-    paddingVertical: 12,
+    paddingVertical: 8, // Réduit de 12 à 8
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
   quickSearchList: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12, // Réduit de 16 à 12
   },
   quickSearchButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F3F4F6',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    marginRight: 8,
+    paddingHorizontal: 10, // Réduit de 12 à 10
+    paddingVertical: 4, // Réduit de 6 à 4
+    borderRadius: 14, // Réduit de 16 à 14
+    marginRight: 6, // Réduit de 8 à 6
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
   quickSearchText: {
-    marginLeft: 4,
-    fontSize: 14,
+    marginLeft: 3, // Réduit de 4 à 3
+    fontSize: 12, // Réduit de 14 à 12
     color: colors.textPrimary,
     fontWeight: '500',
   },

@@ -52,6 +52,9 @@ const AddTicketScreenImproved = () => {
   const { user } = useAuth();
   const { showSuccess, showError } = useGlobalToast();
   
+  // Log de debug pour vérifier que le composant se charge
+  console.log('🎫 AddTicketScreenImproved: Composant chargé avec API Football');
+  
   // Redirection si non connecté
   React.useEffect(() => {
     if (!user) {
@@ -301,8 +304,65 @@ const AddTicketScreenImproved = () => {
     return suggestions;
   };
 
+  const handleMatchSelected = (match: FootballMatch) => {
+    console.log('🏈 Match sélectionné:', match.homeTeam.name, 'vs', match.awayTeam.name);
+    const { date, time } = FootballApiService.formatMatchDate(match.utcDate);
+    
+    setFormData({
+      ...formData,
+      homeTeam: match.homeTeam.name,
+      awayTeam: match.awayTeam.name,
+      stadium: match.venue || match.homeTeam.venue || '',
+      competition: match.competition.name,
+      date: date,
+      time: time,
+    });
+    
+    setSelectedMatch(match);
+    setUseApiData(true);
+    
+    // Valider automatiquement les champs remplis
+    setValidation({
+      ...validation,
+      homeTeam: true,
+      awayTeam: true,
+      stadium: true,
+      date: true,
+    });
+    
+    showSuccess(`✅ Match sélectionné: ${match.homeTeam.shortName || match.homeTeam.name} vs ${match.awayTeam.shortName || match.awayTeam.name}`);
+  };
+
+  const resetToManualEntry = () => {
+    setUseApiData(false);
+    setSelectedMatch(null);
+    setFormData({
+      ...formData,
+      homeTeam: '',
+      awayTeam: '',
+      stadium: '',
+      competition: 'Ligue 1',
+      date: '',
+      time: '',
+    });
+    setValidation({
+      ...validation,
+      homeTeam: false,
+      awayTeam: false,
+      stadium: false,
+      date: false,
+    });
+  };
+
   return (
     <View style={styles.container}>
+      {/* BANNIÈRE DEBUG - API FOOTBALL */}
+      <View style={{ backgroundColor: '#ff6b35', padding: 10, alignItems: 'center' }}>
+        <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>
+          🚀 NOUVEAU: API FOOTBALL INTÉGRÉE 🏈
+        </Text>
+      </View>
+      
       {/* Indicateur d'étapes */}
       <View style={styles.stepIndicator}>
         {['Match', 'Places', 'Description'].map((step, index) => (
@@ -332,155 +392,222 @@ const AddTicketScreenImproved = () => {
         {/* Étape 1: Informations du match */}
         {currentStep === 0 && (
           <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>⚽ Informations du match</Text>
-            <Text style={styles.stepSubtitle}>Renseignez les détails de votre match</Text>
+            <Text style={styles.stepTitle}>🚀 API FOOTBALL INTÉGRÉ ⚽</Text>
+            <Text style={styles.stepSubtitle}>Choisissez votre mode de saisie</Text>
 
-            {/* Sélection de compétition */}
-            <TouchableOpacity 
-              style={styles.competitionButton}
-              onPress={() => setShowCompetitionModal(true)}
-            >
-              <Text style={styles.competitionButtonText}>{formData.competition}</Text>
-              <Ionicons name="chevron-down" size={20} color="#666" />
-            </TouchableOpacity>
-        
-            {/* Équipe domicile avec suggestions */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>🏠 Équipe domicile *</Text>
-              <View style={styles.inputContainer}>
-                <TextInput
-                  style={[styles.input, validation.homeTeam && styles.inputValid]}
-                  value={formData.homeTeam}
-                  onChangeText={(text) => updateField('homeTeam', text)}
-                  onFocus={() => setShowTeamSuggestions('home')}
-                  placeholder="Ex: Paris Saint-Germain"
+            {/* Mode de saisie */}
+            <View style={styles.inputModeContainer}>
+              <TouchableOpacity
+                style={[styles.inputModeButton, useApiData && styles.inputModeButtonActive]}
+                onPress={() => setShowMatchSelector(true)}
+              >
+                <Ionicons 
+                  name="search" 
+                  size={24} 
+                  color={useApiData ? "white" : "#2196F3"} 
                 />
-                {validation.homeTeam && (
-                  <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
-                )}
-              </View>
+                <Text style={[styles.inputModeText, useApiData && styles.inputModeTextActive]}>
+                  Sélectionner depuis l'API
+                </Text>
+                <Text style={[styles.inputModeSubtext, useApiData && styles.inputModeSubtextActive]}>
+                  Données automatiques et précises
+                </Text>
+              </TouchableOpacity>
               
-              {showTeamSuggestions === 'home' && teamSuggestions.length > 0 && (
-                <View style={styles.suggestionsContainer}>
-                  {teamSuggestions.map((team, index) => (
-                    <TouchableOpacity
-                      key={index}
-                      style={styles.suggestionItem}
-                      onPress={() => selectSuggestion('homeTeam', team)}
-                    >
-                      <Text style={styles.suggestionText}>{team}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
+              <TouchableOpacity
+                style={[styles.inputModeButton, !useApiData && styles.inputModeButtonActive]}
+                onPress={resetToManualEntry}
+              >
+                <Ionicons 
+                  name="create" 
+                  size={24} 
+                  color={!useApiData ? "white" : "#2196F3"} 
+                />
+                <Text style={[styles.inputModeText, !useApiData && styles.inputModeTextActive]}>
+                  Saisie manuelle
+                </Text>
+                <Text style={[styles.inputModeSubtext, !useApiData && styles.inputModeSubtextActive]}>
+                  Contrôle total des informations
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            {/* Équipe extérieure */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>✈️ Équipe extérieure *</Text>
-              <View style={styles.inputContainer}>
-                <TextInput
-                  style={[styles.input, validation.awayTeam && styles.inputValid]}
-                  value={formData.awayTeam}
-                  onChangeText={(text) => updateField('awayTeam', text)}
-                  onFocus={() => setShowTeamSuggestions('away')}
-                  placeholder="Ex: Olympique de Marseille"
-                />
-                {validation.awayTeam && (
-                  <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
-                )}
-              </View>
-              
-              {showTeamSuggestions === 'away' && teamSuggestions.length > 0 && (
-                <View style={styles.suggestionsContainer}>
-                  {teamSuggestions.map((team, index) => (
-                    <TouchableOpacity
-                      key={index}
-                      style={styles.suggestionItem}
-                      onPress={() => selectSuggestion('awayTeam', team)}
-                    >
-                      <Text style={styles.suggestionText}>{team}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* Stade */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>🏟️ Stade *</Text>
-              <View style={styles.inputContainer}>
-                <TextInput
-                  style={[styles.input, validation.stadium && styles.inputValid]}
-                  value={formData.stadium}
-                  onChangeText={(text) => updateField('stadium', text)}
-                  onFocus={() => setShowStadiumSuggestions(true)}
-                  placeholder="Ex: Parc des Princes"
-                />
-                {validation.stadium && (
-                  <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
-                )}
-              </View>
-              
-              {showStadiumSuggestions && stadiumSuggestions.length > 0 && (
-                <View style={styles.suggestionsContainer}>
-                  {stadiumSuggestions.map((stadium, index) => (
-                    <TouchableOpacity
-                      key={index}
-                      style={styles.suggestionItem}
-                      onPress={() => selectSuggestion('stadium', stadium)}
-                    >
-                      <Text style={styles.suggestionText}>{stadium}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* Date et heure */}
-            <View style={styles.row}>
-              <View style={[styles.inputGroup, { flex: 2, marginRight: 10 }]}>
-                <Text style={styles.label}>📅 Date du match *</Text>
-                <View style={styles.inputContainer}>
-                  <TouchableOpacity
-                    style={[styles.datePickerButton, validation.date && styles.inputValid]}
-                    onPress={openDatePicker}
-                  >
-                    <Text style={[styles.datePickerText, formData.date ? styles.datePickerTextSelected : styles.datePickerTextPlaceholder]}>
-                      {formData.date || "Sélectionner une date"}
-                    </Text>
-                    <Ionicons name="calendar" size={20} color="#666" />
+            {/* Affichage du match sélectionné */}
+            {useApiData && selectedMatch && (
+              <View style={styles.selectedMatchContainer}>
+                <View style={styles.selectedMatchHeader}>
+                  <Text style={styles.selectedMatchTitle}>Match sélectionné</Text>
+                  <TouchableOpacity onPress={() => setShowMatchSelector(true)}>
+                    <Ionicons name="pencil" size={20} color="#2196F3" />
                   </TouchableOpacity>
-                  {validation.date && (
-                    <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
+                </View>
+                <View style={styles.selectedMatchInfo}>
+                  <Text style={styles.selectedMatchTeams}>
+                    {selectedMatch.homeTeam.shortName || selectedMatch.homeTeam.name} vs {selectedMatch.awayTeam.shortName || selectedMatch.awayTeam.name}
+                  </Text>
+                  <Text style={styles.selectedMatchDetails}>
+                    {selectedMatch.competition.name} • {formData.date} {formData.time}
+                  </Text>
+                  <Text style={styles.selectedMatchVenue}>
+                    📍 {selectedMatch.venue || selectedMatch.homeTeam.venue}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {/* Sélection de compétition (uniquement en mode manuel) */}
+            {!useApiData && (
+              <TouchableOpacity 
+                style={styles.competitionButton}
+                onPress={() => setShowCompetitionModal(true)}
+              >
+                <Text style={styles.competitionButtonText}>{formData.competition}</Text>
+                <Ionicons name="chevron-down" size={20} color="#666" />
+              </TouchableOpacity>
+            )}
+        
+            {/* Champs manuels uniquement si mode manuel */}
+            {!useApiData && (
+              <>
+                {/* Équipe domicile avec suggestions */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>🏠 Équipe domicile *</Text>
+                  <View style={styles.inputContainer}>
+                    <TextInput
+                      style={[styles.input, validation.homeTeam && styles.inputValid]}
+                      value={formData.homeTeam}
+                      onChangeText={(text) => updateField('homeTeam', text)}
+                      onFocus={() => setShowTeamSuggestions('home')}
+                      placeholder="Ex: Paris Saint-Germain"
+                    />
+                    {validation.homeTeam && (
+                      <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
+                    )}
+                  </View>
+                  
+                  {showTeamSuggestions === 'home' && teamSuggestions.length > 0 && (
+                    <View style={styles.suggestionsContainer}>
+                      {teamSuggestions.map((team, index) => (
+                        <TouchableOpacity
+                          key={index}
+                          style={styles.suggestionItem}
+                          onPress={() => selectSuggestion('homeTeam', team)}
+                        >
+                          <Text style={styles.suggestionText}>{team}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
                   )}
                 </View>
-                
-                {/* Suggestions de dates rapides */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dateSuggestions}>
-                  {generateDateSuggestions().slice(0, 5).map((dateStr, index) => (
-                    <TouchableOpacity
-                      key={index}
-                      style={styles.dateSuggestion}
-                      onPress={() => updateField('date', dateStr.split(' ')[1])}
-                    >
-                      <Text style={styles.dateSuggestionText}>{dateStr.split(' ')[0]}</Text>
-                      <Text style={styles.dateSuggestionDate}>{dateStr.split(' ')[1]}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-              
-              <View style={[styles.inputGroup, { flex: 1, marginLeft: 10 }]}>
-                <Text style={styles.label}>🕐 Heure</Text>
-                <TextInput
-                  style={styles.input}
-                  value={formData.time}
-                  onChangeText={(text) => updateField('time', text)}
-                  placeholder="HH:MM"
-                />
-              </View>
-            </View>
+
+                {/* Équipe extérieure */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>✈️ Équipe extérieure *</Text>
+                  <View style={styles.inputContainer}>
+                    <TextInput
+                      style={[styles.input, validation.awayTeam && styles.inputValid]}
+                      value={formData.awayTeam}
+                      onChangeText={(text) => updateField('awayTeam', text)}
+                      onFocus={() => setShowTeamSuggestions('away')}
+                      placeholder="Ex: Olympique de Marseille"
+                    />
+                    {validation.awayTeam && (
+                      <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
+                    )}
+                  </View>
+                  
+                  {showTeamSuggestions === 'away' && teamSuggestions.length > 0 && (
+                    <View style={styles.suggestionsContainer}>
+                      {teamSuggestions.map((team, index) => (
+                        <TouchableOpacity
+                          key={index}
+                          style={styles.suggestionItem}
+                          onPress={() => selectSuggestion('awayTeam', team)}
+                        >
+                          <Text style={styles.suggestionText}>{team}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
+
+                {/* Stade */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>🏟️ Stade *</Text>
+                  <View style={styles.inputContainer}>
+                    <TextInput
+                      style={[styles.input, validation.stadium && styles.inputValid]}
+                      value={formData.stadium}
+                      onChangeText={(text) => updateField('stadium', text)}
+                      onFocus={() => setShowStadiumSuggestions(true)}
+                      placeholder="Ex: Parc des Princes"
+                    />
+                    {validation.stadium && (
+                      <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
+                    )}
+                  </View>
+                  
+                  {showStadiumSuggestions && stadiumSuggestions.length > 0 && (
+                    <View style={styles.suggestionsContainer}>
+                      {stadiumSuggestions.map((stadium, index) => (
+                        <TouchableOpacity
+                          key={index}
+                          style={styles.suggestionItem}
+                          onPress={() => selectSuggestion('stadium', stadium)}
+                        >
+                          <Text style={styles.suggestionText}>{stadium}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
+
+                {/* Date et heure */}
+                <View style={styles.row}>
+                  <View style={[styles.inputGroup, { flex: 2, marginRight: 10 }]}>
+                    <Text style={styles.label}>📅 Date du match *</Text>
+                    <View style={styles.inputContainer}>
+                      <TouchableOpacity
+                        style={[styles.datePickerButton, validation.date && styles.inputValid]}
+                        onPress={openDatePicker}
+                      >
+                        <Text style={[styles.datePickerText, formData.date ? styles.datePickerTextSelected : styles.datePickerTextPlaceholder]}>
+                          {formData.date || "Sélectionner une date"}
+                        </Text>
+                        <Ionicons name="calendar" size={20} color="#666" />
+                      </TouchableOpacity>
+                      {validation.date && (
+                        <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.validIcon} />
+                      )}
+                    </View>
+                    
+                    {/* Suggestions de dates rapides */}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dateSuggestions}>
+                      {generateDateSuggestions().slice(0, 5).map((dateStr, index) => (
+                        <TouchableOpacity
+                          key={index}
+                          style={styles.dateSuggestion}
+                          onPress={() => updateField('date', dateStr.split(' ')[1])}
+                        >
+                          <Text style={styles.dateSuggestionText}>{dateStr.split(' ')[0]}</Text>
+                          <Text style={styles.dateSuggestionDate}>{dateStr.split(' ')[1]}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                  
+                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 10 }]}>
+                    <Text style={styles.label}>🕐 Heure</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={formData.time}
+                      onChangeText={(text) => updateField('time', text)}
+                      placeholder="HH:MM"
+                    />
+                  </View>
+                </View>
+              </>
+            )}
 
             {/* Bouton suivant */}
             <TouchableOpacity 
@@ -729,6 +856,13 @@ const AddTicketScreenImproved = () => {
           locale="fr-FR"
         />
       )}
+
+      {/* Sélecteur de compétitions et matchs */}
+      <CompetitionMatchSelector
+        visible={showMatchSelector}
+        onClose={() => setShowMatchSelector(false)}
+        onMatchSelected={handleMatchSelected}
+      />
     </View>
   );
 };
@@ -1102,6 +1236,83 @@ const styles = StyleSheet.create({
   },
   datePickerTextPlaceholder: {
     color: '#999',
+  },
+
+  // Styles pour le mode de saisie
+  inputModeContainer: {
+    flexDirection: 'row',
+    marginBottom: 20,
+    gap: 12,
+  },
+  inputModeButton: {
+    flex: 1,
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#e0e0e0',
+  },
+  inputModeButtonActive: {
+    backgroundColor: '#2196F3',
+    borderColor: '#2196F3',
+  },
+  inputModeText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2196F3',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  inputModeTextActive: {
+    color: 'white',
+  },
+  inputModeSubtext: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  inputModeSubtextActive: {
+    color: '#b3d9ff',
+  },
+
+  // Styles pour le match sélectionné
+  selectedMatchContainer: {
+    backgroundColor: '#e8f5e8',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#4CAF50',
+  },
+  selectedMatchHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  selectedMatchTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2e7d32',
+  },
+  selectedMatchInfo: {
+    gap: 4,
+  },
+  selectedMatchTeams: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1b5e20',
+  },
+  selectedMatchDetails: {
+    fontSize: 14,
+    color: '#388e3c',
+    fontWeight: '500',
+  },
+  selectedMatchVenue: {
+    fontSize: 14,
+    color: '#4caf50',
   },
 });
 

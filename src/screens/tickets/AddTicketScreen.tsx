@@ -22,7 +22,9 @@ import { useGlobalToast } from '../../contexts/ToastContext';
 import { TicketService } from '../../services/ticketService';
 import type { CreateTicketData } from '../../services/ticketService';
 import CompetitionMatchSelector from '../../components/CompetitionMatchSelector';
+import Can2025MatchSelector from '../../components/Can2025MatchSelector';
 import FootballApiService, { FootballMatch } from '../../services/footballApiService';
+import { Can2025Match } from '../../data/can2025Data';
 
 // Données de suggestions pour améliorer l'UX
 const POPULAR_TEAMS = [
@@ -52,10 +54,7 @@ const AddTicketScreen = () => {
   const { user } = useAuth();
   const { showSuccess, showError } = useGlobalToast();
 
-  // Debug: Log des optimisations de performance (une seule fois au montage)
-  React.useEffect(() => {
-    console.log('🎯 AddTicketScreen optimisé - useCallback et useMemo actifs');
-  }, []);
+
 
   // Référence pour le ScrollView
   const scrollViewRef = React.useRef<ScrollView>(null);
@@ -83,7 +82,9 @@ const AddTicketScreen = () => {
   const [showCompetitionModal, setShowCompetitionModal] = useState(false);
   const [showMatchSelector, setShowMatchSelector] = useState(false);
   const [useApiData, setUseApiData] = useState(false);
+  const [useCan2025, setUseCan2025] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<FootballMatch | null>(null);
+  const [selectedCan2025Match, setSelectedCan2025Match] = useState<Can2025Match | null>(null);
   
   const [formData, setFormData] = useState({
     homeTeam: '',
@@ -129,20 +130,8 @@ const AddTicketScreen = () => {
   }, []);
 
   const handleMatchSelected = useCallback((match: FootballMatch) => {
-    console.log('Match sélectionné:', `${match.homeTeam.name} vs ${match.awayTeam.name} from ${match.competition.name}`);
-    
     const { date, time } = FootballApiService.formatMatchDate(match.utcDate);
     const stadium = match.venue || match.homeTeam?.venue || `Stade de ${match.homeTeam.name}`;
-    
-    console.log('🏟️ Données du match:', {
-      homeTeam: match.homeTeam.name,
-      awayTeam: match.awayTeam.name,
-      stadium: stadium,
-      date: date,
-      time: time,
-      venue: match.venue,
-      homeVenue: match.homeTeam?.venue
-    });
     
     setFormData(prev => ({
       ...prev,
@@ -175,6 +164,49 @@ const AddTicketScreen = () => {
     }, 500);
   }, [showSuccess]);
 
+  // Handler pour la sélection de match CAN 2025
+  const handleCan2025MatchSelect = useCallback((matchData: {
+    homeTeam: string;
+    awayTeam: string;
+    stadium: string;
+    competition: string;
+    date: string;
+    time: string;
+    city: string;
+  }) => {
+    // Convertir la date ISO en format DD/MM/YYYY
+    const date = new Date(matchData.date);
+    const formattedDate = date.toLocaleDateString('fr-FR');
+    
+    setFormData(prev => ({
+      ...prev,
+      homeTeam: matchData.homeTeam,
+      awayTeam: matchData.awayTeam,
+      stadium: matchData.stadium,
+      competition: matchData.competition,
+      date: formattedDate,
+      time: matchData.time,
+    }));
+    
+    setUseCan2025(true);
+    
+    // Valider automatiquement les champs remplis
+    setValidation(prev => ({
+      ...prev,
+      homeTeam: true,
+      awayTeam: true,
+      stadium: true,
+      date: true,
+    }));
+    
+    showSuccess(`🏆 Match CAN 2025 sélectionné: ${matchData.homeTeam} vs ${matchData.awayTeam}`);
+    
+    // Faire défiler vers le bas pour montrer les prochaines étapes
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 500);
+  }, [showSuccess]);
+
   // Fonctions utilitaires pour l'UX améliorée
   const updateField = (field: string, value: string) => {
     setFormData({ ...formData, [field]: value });
@@ -191,17 +223,6 @@ const AddTicketScreen = () => {
   };
 
   const handleSave = useCallback(async () => {
-    // Debug des valeurs du formulaire
-    console.log('🔍 Validation - formData:', {
-      homeTeam: formData.homeTeam,
-      awayTeam: formData.awayTeam, 
-      stadium: formData.stadium,
-      date: formData.date,
-      currentSection: formData.currentSection,
-      currentRow: formData.currentRow,
-      currentSeat: formData.currentSeat
-    });
-
     // Validation des champs obligatoires avec détails
     const missingFields = [];
     if (!formData.homeTeam?.trim()) missingFields.push('Équipe domicile');
@@ -210,7 +231,6 @@ const AddTicketScreen = () => {
     if (!formData.date?.trim()) missingFields.push('Date');
     
     if (missingFields.length > 0) {
-      console.log('❌ Champs manquants:', missingFields);
       showError(`❌ Champs manquants: ${missingFields.join(', ')}`);
       return;
     }
@@ -267,7 +287,7 @@ const AddTicketScreen = () => {
         };
       }
 
-      console.log('🎫 Données du billet à créer:', ticketData);
+
 
       const createRes = await TicketService.createTicket(ticketData);
       
@@ -308,13 +328,6 @@ const AddTicketScreen = () => {
 
   return (
     <View style={styles.container}>
-      {/* BANNIÈRE DEBUG - API FOOTBALL */}
-      <View style={{ backgroundColor: '#ff6b35', padding: 10, alignItems: 'center' }}>
-        <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16 }}>
-          🚀 NOUVEAU: API FOOTBALL INTÉGRÉE 🏈
-        </Text>
-      </View>
-      
       {/* Contenu défilable */}
       <ScrollView 
         ref={scrollViewRef}
@@ -323,53 +336,58 @@ const AddTicketScreen = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.stepTitle}>🚀 API FOOTBALL INTÉGRÉ ⚽</Text>
-        <Text style={styles.stepSubtitle}>Choisissez votre mode de saisie</Text>
+        <Text style={styles.stepTitle}>Publier un billet</Text>
+        
+        {/* Sélection de match prioritaire */}
+        {!useApiData && !useCan2025 && !selectedMatch ? (
+          <View style={styles.matchSelectionSection}>
+            <Text style={styles.stepSubtitle}>Trouvez votre match</Text>
+            
+            {/* Bouton prioritaire CAN 2025 */}
+            <TouchableOpacity
+              style={[styles.compactMatchButton, { backgroundColor: '#800000' }]}
+              onPress={() => setUseCan2025(true)}
+            >
+              <Text style={[styles.compactButtonText, { fontSize: 18 }]}>🏆</Text>
+              <Text style={styles.compactButtonText}>CAN 2025 - Maroc</Text>
+              <Ionicons name="chevron-forward" size={20} color="white" />
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={styles.compactMatchButton}
+              onPress={() => setShowMatchSelector(true)}
+            >
+              <Ionicons name="football" size={24} color="white" />
+              <Text style={styles.compactButtonText}>Autres matchs officiels</Text>
+              <Ionicons name="chevron-forward" size={20} color="white" />
+            </TouchableOpacity>
 
-        {/* Mode de saisie */}
-        <View style={styles.inputModeContainer}>
-          <TouchableOpacity
-            style={[styles.inputModeButton, useApiData && styles.inputModeButtonActive]}
-            onPress={() => setShowMatchSelector(true)}
-          >
-            <Ionicons 
-              name="search" 
-              size={24} 
-              color={useApiData ? "white" : "#2196F3"} 
-            />
-            <Text style={[styles.inputModeText, useApiData && styles.inputModeTextActive]}>
-              API Football
-            </Text>
-            <Text style={[styles.inputModeSubtext, useApiData && styles.inputModeSubtextActive]}>
-              Données automatiques
-            </Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
-            style={[styles.inputModeButton, !useApiData && styles.inputModeButtonActive]}
-            onPress={() => setUseApiData(false)}
-          >
-            <Ionicons 
-              name="create" 
-              size={24} 
-              color={!useApiData ? "white" : "#2196F3"} 
-            />
-            <Text style={[styles.inputModeText, !useApiData && styles.inputModeTextActive]}>
-              Saisie manuelle
-            </Text>
-            <Text style={[styles.inputModeSubtext, !useApiData && styles.inputModeSubtextActive]}>
-              Contrôle total
-            </Text>
-          </TouchableOpacity>
-        </View>
+            <View style={styles.dividerContainer}>
+              <View style={styles.divider} />
+              <Text style={styles.dividerText}>Votre match n'est pas listé ?</Text>
+              <View style={styles.divider} />
+            </View>
+
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={() => setUseApiData(false)}
+            >
+              <Ionicons name="create-outline" size={20} color="#666" />
+              <Text style={styles.secondaryButtonText}>Saisir manuellement les informations</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* Affichage du match sélectionné */}
         {useApiData && selectedMatch && (
           <View style={styles.selectedMatchContainer}>
             <View style={styles.selectedMatchHeader}>
-              <Text style={styles.selectedMatchTitle}>Match sélectionné</Text>
-              <TouchableOpacity onPress={() => setShowMatchSelector(true)}>
-                <Ionicons name="pencil" size={20} color="#2196F3" />
+              <Text style={styles.selectedMatchTitle}>✅ Match sélectionné</Text>
+              <TouchableOpacity 
+                onPress={() => setShowMatchSelector(true)}
+                style={styles.changeMatchButton}
+              >
+                <Text style={styles.changeMatchText}>Changer</Text>
               </TouchableOpacity>
             </View>
             <View style={styles.selectedMatchInfo}>
@@ -383,11 +401,57 @@ const AddTicketScreen = () => {
                 📍 {selectedMatch.venue || selectedMatch.homeTeam.venue}
               </Text>
             </View>
+            
+            <TouchableOpacity 
+              style={styles.switchToManualButton}
+              onPress={() => {
+                setUseApiData(false);
+                setSelectedMatch(null);
+              }}
+            >
+              <Ionicons name="create-outline" size={16} color="#666" />
+              <Text style={styles.switchToManualText}>Préférer la saisie manuelle</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Section CAN 2025 */}
+        {useCan2025 && (
+          <View style={styles.can2025Section}>
+            <View style={styles.can2025Header}>
+              <Text style={styles.can2025Title}>🏆 CAN 2025 - Maroc</Text>
+              <TouchableOpacity 
+                onPress={() => setUseCan2025(false)}
+                style={styles.backButton}
+              >
+                <Text style={styles.backButtonText}>Retour</Text>
+              </TouchableOpacity>
+            </View>
+            
+            <Can2025MatchSelector 
+              onMatchSelect={handleCan2025MatchSelect}
+              selectedMatch={selectedCan2025Match}
+            />
+            
+            {formData.homeTeam && formData.awayTeam && (
+              <View style={styles.selectedMatchContainer}>
+                <Text style={styles.selectedMatchTitle}>✅ Match CAN 2025 sélectionné</Text>
+                <Text style={styles.selectedMatchTeams}>
+                  {formData.homeTeam} vs {formData.awayTeam}
+                </Text>
+                <Text style={styles.selectedMatchDetails}>
+                  {formData.competition} • {formData.date} {formData.time}
+                </Text>
+                <Text style={styles.selectedMatchVenue}>
+                  📍 {formData.stadium}
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
         {/* Formulaire de saisie manuelle */}
-        {!useApiData && (
+        {!useApiData && !useCan2025 && (
           <View style={styles.manualInputSection}>
             <Text style={styles.sectionTitle}>Informations du match</Text>
             
@@ -727,6 +791,175 @@ const styles = StyleSheet.create({
     backgroundColor: '#2196F3',
     borderColor: '#2196F3',
   },
+  inputModeIconContainer: {
+    position: 'relative',
+    marginBottom: 8,
+    alignItems: 'center',
+  },
+  apiLabel: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    minWidth: 28,
+  },
+  apiLabelText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: 'bold',
+    textAlign: 'center',
+  },
+  matchSelectionSection: {
+    marginBottom: 24,
+  },
+  compactMatchButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1B5E20',
+    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+    borderWidth: 2,
+    borderColor: '#4CAF50',
+    gap: 8,
+  },
+  compactButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  footballIconContainer: {
+    marginRight: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footballField: {
+    width: 64,
+    height: 64,
+    backgroundColor: '#2E7D32',
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    borderWidth: 3,
+    borderColor: '#66BB6A',
+    shadowColor: '#1B5E20',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  fieldLines: {
+    position: 'absolute',
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
+  fieldLine: {
+    width: '80%',
+    height: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.6)',
+    borderRadius: 1,
+  },
+  centerCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.6)',
+  },
+  arrowContainer: {
+    padding: 4,
+  },
+  primaryButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  iconWithBadge: {
+    position: 'relative',
+    marginRight: 16,
+  },
+  apiBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#FFF',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    minWidth: 24,
+  },
+  apiBadgeText: {
+    color: '#4CAF50',
+    fontSize: 9,
+    fontWeight: 'bold',
+    textAlign: 'center',
+  },
+  primaryButtonTextContainer: {
+    flex: 1,
+  },
+  primaryButtonTitle: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 6,
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  primaryButtonSubtitle: {
+    color: '#C8E6C9',
+    fontSize: 14,
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 20,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e0e0e0',
+  },
+  dividerText: {
+    paddingHorizontal: 16,
+    fontSize: 13,
+    color: '#666',
+    fontStyle: 'italic',
+  },
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  secondaryButtonText: {
+    color: '#666',
+    fontSize: 14,
+    fontWeight: '500',
+    marginLeft: 8,
+  },
   inputModeText: {
     fontSize: 16,
     fontWeight: '600',
@@ -783,6 +1016,65 @@ const styles = StyleSheet.create({
   selectedMatchVenue: {
     fontSize: 14,
     color: '#4caf50',
+  },
+  changeMatchButton: {
+    backgroundColor: '#e3f2fd',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  changeMatchText: {
+    color: '#2196F3',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  switchToManualButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  switchToManualText: {
+    color: '#666',
+    fontSize: 12,
+    marginLeft: 6,
+    fontStyle: 'italic',
+  },
+
+  // Styles pour la section CAN 2025
+  can2025Section: {
+    marginBottom: 20,
+  },
+  can2025Header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    backgroundColor: '#800000',
+    padding: 16,
+    borderRadius: 12,
+  },
+  can2025Title: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: 'white',
+  },
+  backButton: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  backButtonText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '500',
   },
 });
 

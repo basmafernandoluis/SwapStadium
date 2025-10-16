@@ -25,6 +25,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ticket as ServiceTicket } from '../services/ticketService';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import SwapStadiumLogo from '../components/SwapStadiumLogo';
+import { searchStore } from '../store/searchStore';
 
 const { width } = Dimensions.get('window');
 
@@ -38,6 +39,93 @@ const HomeScreen = () => {
   const lastSeenRef = React.useRef<number>(0);
   
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+
+  // Fonction pour obtenir le drapeau selon les équipes
+  const getTeamFlag = (homeTeam: string, awayTeam: string) => {
+    const teams = (homeTeam + ' ' + awayTeam).toLowerCase();
+    
+    // Drapeaux spécifiques par équipe
+    if (teams.includes('maroc') || teams.includes('morocco')) return '🇲🇦';
+    if (teams.includes('egypte') || teams.includes('egypt')) return '🇪🇬';
+    if (teams.includes('algérie') || teams.includes('algeria')) return '🇩🇿';
+    if (teams.includes('tunisia') || teams.includes('tunisie')) return '🇹🇳';
+    if (teams.includes('senegal') || teams.includes('sénégal')) return '🇸🇳';
+    if (teams.includes('cameroun') || teams.includes('cameroon')) return '🇨🇲';
+    if (teams.includes('nigeria')) return '🇳🇬';
+    if (teams.includes('ghana')) return '🇬🇭';
+    if (teams.includes('mali')) return '🇲🇱';
+    if (teams.includes('burkina')) return '🇧🇫';
+    if (teams.includes('côte') || teams.includes('ivoire') || teams.includes('ivory')) return '🇨🇮';
+    
+    // Équipes européennes
+    if (teams.includes('france')) return '🇫🇷';
+    if (teams.includes('espagne') || teams.includes('spain')) return '🇪🇸';
+    if (teams.includes('portugal')) return '🇵🇹';
+    if (teams.includes('italie') || teams.includes('italy')) return '🇮🇹';
+    if (teams.includes('allemagne') || teams.includes('germany')) return '🇩🇪';
+    if (teams.includes('angleterre') || teams.includes('england')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
+    if (teams.includes('belgique') || teams.includes('belgium')) return '🇧🇪';
+    if (teams.includes('pays-bas') || teams.includes('netherlands')) return '🇳🇱';
+    
+    // Drapeaux par défaut selon la compétition
+    return '⚽'; // Icône générique
+  };
+
+  // Fonction pour obtenir la couleur et l'icône selon la compétition
+  const getCompetitionStyle = (competition: string, homeTeam?: string, awayTeam?: string) => {
+    const comp = competition.toLowerCase();
+    
+    if (comp.includes('can') || comp.includes('caf') || comp.includes('maroc') || comp.includes('morocco') || comp.includes('africa')) {
+      return {
+        gradient: ['#800000', '#b91c1c'],
+        icon: getTeamFlag(homeTeam || '', awayTeam || ''),
+        badge: 'CAN 2025',
+        badgeColor: '#fbbf24'
+      };
+    } else if (comp.includes('champions') || comp.includes('uefa') || comp.includes('champion')) {
+      return {
+        gradient: ['#010159', '#1e40af'],
+        icon: '⚽',
+        badge: 'UCL',
+        badgeColor: '#059669'
+      };
+    } else if (comp.includes('liga') || comp.includes('spain') || comp.includes('espagne')) {
+      return {
+        gradient: ['#dc2626', '#ef4444'],
+        icon: '🔥',
+        badge: 'LA LIGA',
+        badgeColor: '#f59e0b'
+      };
+    } else if (comp.includes('world') || comp.includes('fifa') || comp.includes('mondial')) {
+      return {
+        gradient: ['#7c3aed', '#8b5cf6'],
+        icon: '🌍',
+        badge: 'WORLD CUP',
+        badgeColor: '#06b6d4'
+      };
+    } else if (comp.includes('premier') || comp.includes('england') || comp.includes('anglais')) {
+      return {
+        gradient: ['#3b0764', '#6b21a8'],
+        icon: '👑',
+        badge: 'PREMIER',
+        badgeColor: '#84cc16'
+      };
+    } else if (comp.includes('serie') || comp.includes('italy') || comp.includes('italien')) {
+      return {
+        gradient: ['#065f46', '#047857'],
+        icon: '🇮🇹',
+        badge: 'SERIE A',
+        badgeColor: '#ef4444'
+      };
+    } else {
+      return {
+        gradient: ['#374151', '#4b5563'],
+        icon: '⚽',
+        badge: 'MATCH',
+        badgeColor: '#6b7280'
+      };
+    }
+  };
   const { user, signOut } = useAuth();
   const { t } = useTranslation();
 
@@ -84,6 +172,14 @@ const HomeScreen = () => {
     setRefreshing(true);
     await loadRecentTickets();
     setRefreshing(false);
+  };
+
+  const handleEventClick = (eventType: string, competitionName: string) => {
+    // Utiliser le store pour passer les paramètres
+    console.log('🚀 HOMESCREEN - Clic sur événement:', eventType, 'avec compétition:', competitionName);
+    searchStore.setEventFilter(eventType, competitionName);
+    navigation.navigate('Search' as never);
+    console.log('🚀 HOMESCREEN - Navigation lancée avec store');
   };
 
   useEffect(() => {
@@ -142,31 +238,147 @@ const HomeScreen = () => {
     </TouchableOpacity>
   );
 
-  const TicketCard = ({ ticket }: { ticket: ServiceTicket }) => (
-    <TouchableOpacity 
-      style={styles.ticketCard}
-      onPress={() => navigation.navigate('TicketDetails' as any, { ticketId: ticket.id })}
-    >
-      <View style={styles.ticketHeader}>
-        <Text style={styles.matchTitle} numberOfLines={1}>
-          {ticket.match.homeTeam} vs {ticket.match.awayTeam}
-        </Text>
-      </View>
-      <Text style={styles.stadiumText}>{ticket.match.stadium}</Text>
-      <Text style={styles.dateText}>
-        {new Date(ticket.match.date).toLocaleDateString('fr-FR')}
-      </Text>
-      <View style={styles.seatInfo}>
-        <Text style={styles.seatText}>
-          Section {ticket.currentSeat.section} - Rangée {ticket.currentSeat.row}
-        </Text>
-        <View style={styles.userRating}>
-          <Ionicons name="star" size={12} color="#FFD700" />
-          <Text style={styles.ratingText}>{typeof ticket.userRating === 'number' ? ticket.userRating.toFixed(1) : '5.0'}</Text>
+  const TicketCard = ({ ticket }: { ticket: ServiceTicket }) => {
+    const compStyle = getCompetitionStyle(ticket.match.competition, ticket.match.homeTeam, ticket.match.awayTeam);
+    
+    return (
+      <TouchableOpacity 
+        style={[styles.ticketCard, { 
+          backgroundColor: compStyle.gradient[0],
+          borderLeftColor: compStyle.gradient[1],
+          borderLeftWidth: 5
+        }]}
+        onPress={() => navigation.navigate('TicketDetails' as any, { ticketId: ticket.id })}
+        activeOpacity={0.8}
+      >
+        {/* Badge de compétition - style amélioré */}
+        <View style={{ 
+          position: 'absolute', 
+          top: 12, 
+          right: 12, 
+          backgroundColor: compStyle.badgeColor, 
+          paddingHorizontal: 10, 
+          paddingVertical: 5, 
+          borderRadius: 15,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.3,
+          shadowRadius: 3,
+          elevation: 5
+        }}>
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 11, 
+            fontWeight: 'bold',
+            letterSpacing: 0.5
+          }}>{compStyle.badge}</Text>
         </View>
-      </View>
-    </TouchableOpacity>
-  );
+
+        {/* Header avec équipes - style amélioré compact pour HomeScreen */}
+        <View style={{ 
+          marginBottom: 16, 
+          marginTop: 12, 
+          marginRight: 90, 
+          alignItems: 'center',
+          minHeight: 80, // Plus compact que les autres écrans
+          justifyContent: 'center'
+        }}>
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 18, // Légèrement plus petit pour HomeScreen
+            fontWeight: 'bold', 
+            textAlign: 'center', 
+            marginBottom: 6,
+            textShadowColor: 'rgba(0, 0, 0, 0.4)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 3,
+            lineHeight: 22,
+            maxWidth: '100%'
+          }} numberOfLines={2} adjustsFontSizeToFit={true}>
+            {compStyle.icon} {ticket.match.homeTeam}
+          </Text>
+          
+          <View style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.25)',
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderRadius: 8,
+            marginVertical: 4, // Plus compact
+          }}>
+            <Text style={{ 
+              fontSize: 12,
+              fontWeight: 'bold', 
+              color: 'white',
+              letterSpacing: 1
+            }}>VS</Text>
+          </View>
+          
+          <Text style={{ 
+            color: 'white', 
+            fontSize: 18,
+            fontWeight: 'bold', 
+            textAlign: 'center', 
+            marginTop: 6,
+            textShadowColor: 'rgba(0, 0, 0, 0.4)',
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 3,
+            lineHeight: 22,
+            maxWidth: '100%'
+          }} numberOfLines={2} adjustsFontSizeToFit={true}>
+            {ticket.match.awayTeam}
+          </Text>
+        </View>
+
+        {/* Informations du match - style compact */}
+        <View style={{ marginBottom: 12, marginTop: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <Ionicons name="location" size={12} color="rgba(255,255,255,0.8)" />
+            <Text style={{ 
+              color: 'rgba(255,255,255,0.9)', 
+              marginLeft: 4, 
+              flex: 1,
+              fontSize: 12,
+              fontWeight: '500'
+            }} numberOfLines={1}>{ticket.match.stadium}</Text>
+          </View>
+          
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <Ionicons name="calendar" size={12} color="rgba(255,255,255,0.8)" />
+            <Text style={{ 
+              color: 'rgba(255,255,255,0.9)', 
+              marginLeft: 4,
+              fontSize: 12,
+              fontWeight: '500'
+            }}>
+              {new Date(ticket.match.date).toLocaleDateString('fr-FR')}
+            </Text>
+          </View>
+          
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <Ionicons name="ticket" size={12} color="rgba(255,255,255,0.8)" />
+              <Text style={{ 
+                color: 'rgba(255,255,255,0.8)', 
+                marginLeft: 4,
+                fontSize: 11,
+                fontWeight: '500'
+              }}>Section {ticket.currentSeat.section} - Rangée {ticket.currentSeat.row}</Text>
+            </View>
+            
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="star" size={12} color="#FFD700" />
+              <Text style={{ 
+                color: 'rgba(255,255,255,0.9)', 
+                marginLeft: 2,
+                fontSize: 11,
+                fontWeight: '500'
+              }}>{typeof ticket.userRating === 'number' ? ticket.userRating.toFixed(1) : '5.0'}</Text>
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -274,6 +486,76 @@ const HomeScreen = () => {
           )}
         </View>
 
+        {/* Section Événements à la une */}
+        <View style={styles.featuredEventsSection}>
+          <Text style={styles.sectionTitle}>🔥 Événements à la une</Text>
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.featuredEventsContainer}
+          >
+            <TouchableOpacity 
+              style={[styles.featuredEventCard, { backgroundColor: '#800000' }]}
+              onPress={() => handleEventClick('CAN_MAROC_2025', 'can 2025')}
+            >
+              <View style={styles.eventBadge}>
+                <Text style={styles.eventBadgeText}>NOUVEAU</Text>
+              </View>
+              <Text style={styles.eventTitle}>CAN MAROC 2025</Text>
+              <Text style={styles.eventSubtitle}>Coupe d'Afrique des Nations</Text>
+              <Text style={styles.eventDate}>Déc 2025 - Jan 2026 •</Text>
+              <View style={styles.eventStats}>
+                <Text style={styles.eventStatsText}>🎫 120+ billets disponibles</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={[styles.featuredEventCard, { backgroundColor: '#010159' }]}
+              onPress={() => handleEventClick('CHAMPIONS_LEAGUE', 'ligue des champions')}
+            >
+              <View style={[styles.eventBadge, { backgroundColor: '#fbbf24' }]}>
+                <Text style={[styles.eventBadgeText, { color: '#000' }]}>HOT</Text>
+              </View>
+              <Text style={styles.eventTitle}>LIGUE DES CHAMPIONS</Text>
+              <Text style={styles.eventSubtitle}>Phase finale</Text>
+              <Text style={styles.eventDate}>Mars 2025 • Europe</Text>
+              <View style={styles.eventStats}>
+                <Text style={styles.eventStatsText}>⚡ 85+ échanges actifs</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={[styles.featuredEventCard, { backgroundColor: '#dc2626' }]}
+              onPress={() => handleEventClick('CLASSICO', 'la liga')}
+            >
+              <View style={[styles.eventBadge, { backgroundColor: '#fcd34d' }]}>
+                <Text style={[styles.eventBadgeText, { color: '#000' }]}>TRENDING</Text>
+              </View>
+              <Text style={styles.eventTitle}>CLASSICO</Text>
+              <Text style={styles.eventSubtitle}>Real vs Barcelona</Text>
+              <Text style={styles.eventDate}>Avril 2025 • Santiago Bernabéu</Text>
+              <View style={styles.eventStats}>
+                <Text style={styles.eventStatsText}>🔥 200+ demandes</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={[styles.featuredEventCard, { backgroundColor: '#7c3aed' }]}
+              onPress={() => handleEventClick('WORLD_CUP_2026', 'world cup 2026')}
+            >
+              <View style={styles.eventBadge}>
+                <Text style={styles.eventBadgeText}>BIENTÔT</Text>
+              </View>
+              <Text style={styles.eventTitle}>WORLD CUP 2026</Text>
+              <Text style={styles.eventSubtitle}>Qualifications</Text>
+              <Text style={styles.eventDate}>2025-2026 • Global</Text>
+              <View style={styles.eventStats}>
+                <Text style={styles.eventStatsText}>🌍 Préparez-vous!</Text>
+              </View>
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+
         {/* Section de recherche rapide */}
         <View style={styles.searchSection}>
           <Text style={styles.sectionTitle}>Recherche rapide</Text>
@@ -325,6 +607,30 @@ const HomeScreen = () => {
           </View>
         </View>
 
+        {/* Section Conseil du jour */}
+        <View style={styles.tipSection}>
+          <View style={styles.tipCard}>
+            <View style={styles.tipHeader}>
+              <Text style={styles.tipTitle}>💡 Conseil du jour</Text>
+              <View style={styles.tipBadge}>
+                <Text style={styles.tipBadgeText}>NOUVEAU</Text>
+              </View>
+            </View>
+            <Text style={styles.tipText}>
+              Les billets pour la CAN MAROC 2025 sont très recherchés ! 
+              Échangez dès maintenant pour obtenir les meilleures places. 
+              Les matchs d'ouverture à Rabat se remplissent rapidement.
+            </Text>
+            <TouchableOpacity 
+              style={styles.tipButton}
+              onPress={() => navigation.navigate('Search' as never)}
+            >
+              <Text style={styles.tipButtonText}>Voir les opportunités</Text>
+              <Ionicons name="arrow-forward" size={16} color="#1e3a8a" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Actions rapides (seulement pour les utilisateurs connectés) */}
         {user && (
           <View style={styles.section}>
@@ -343,13 +649,6 @@ const HomeScreen = () => {
                 subtitle="Gérez vos échanges"
                 color={colors.accent}
                 onPress={() => navigation.navigate('Exchanges' as never)}
-              />
-              <QuickActionCard
-                icon="football"
-                title="🏈 Test API Football"
-                subtitle="Testez le sélecteur de matchs"
-                color="#ff6b35"
-                onPress={() => navigation.navigate('FootballApiTest' as never)}
               />
             </View>
           </View>
@@ -755,6 +1054,133 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     fontSize: 14,
     color: colors.textSecondary,
+  },
+  // Styles pour la section événements à la une
+  featuredEventsSection: {
+    marginBottom: 20,
+  },
+  featuredEventsContainer: {
+    paddingHorizontal: 20,
+    paddingVertical: 5,
+  },
+  featuredEventCard: {
+    width: 280,
+    marginRight: 15,
+    padding: 20,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8,
+    position: 'relative',
+  },
+  eventBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: '#ef4444',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  eventBadgeText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: 'bold',
+    letterSpacing: 0.5,
+  },
+  eventTitle: {
+    color: 'white',
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 4,
+    marginTop: 8,
+  },
+  eventSubtitle: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 14,
+    marginBottom: 8,
+  },
+  eventDate: {
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontSize: 12,
+    marginBottom: 12,
+  },
+  eventStats: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+  },
+  eventStatsText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  // Styles pour la section conseil
+  tipSection: {
+    marginBottom: 20,
+    paddingHorizontal: 20,
+  },
+  tipCard: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: '#3b82f6',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tipHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  tipTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1e293b',
+  },
+  tipBadge: {
+    backgroundColor: '#3b82f6',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  tipBadgeText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  tipText: {
+    fontSize: 14,
+    color: '#475569',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  tipButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+  },
+  tipButtonText: {
+    color: '#1e3a8a',
+    fontSize: 14,
+    fontWeight: '600',
+    marginRight: 6,
   },
 });
 
