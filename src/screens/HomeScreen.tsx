@@ -251,82 +251,112 @@ const HomeScreen = () => {
         onPress={() => navigation.navigate('TicketDetails' as any, { ticketId: ticket.id })}
         activeOpacity={0.8}
       >
-        {/* Badge de compétition - style amélioré */}
+        {/* Badge de compétition repositionné */}
         <View style={{ 
-          position: 'absolute', 
-          top: 12, 
-          right: 12, 
+          alignSelf: 'flex-end',
           backgroundColor: compStyle.badgeColor, 
-          paddingHorizontal: 10, 
-          paddingVertical: 5, 
-          borderRadius: 15,
+          paddingHorizontal: 8, 
+          paddingVertical: 4, 
+          borderRadius: 12,
+          marginBottom: 8,
           shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.3,
-          shadowRadius: 3,
-          elevation: 5
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.2,
+          shadowRadius: 2,
+          elevation: 3
         }}>
           <Text style={{ 
             color: 'white', 
-            fontSize: 11, 
+            fontSize: 10, 
             fontWeight: 'bold',
-            letterSpacing: 0.5
+            letterSpacing: 0.3
           }}>{compStyle.badge}</Text>
         </View>
 
-        {/* Header avec équipes - style amélioré compact pour HomeScreen */}
+        {/* Header avec équipes sur même ligne - HomeScreen largeur complète */}
         <View style={{ 
           marginBottom: 16, 
-          marginTop: 12, 
-          marginRight: 90, 
+          marginTop: 0, // Réduit car le badge est au-dessus
+          marginHorizontal: 12, // Beaucoup plus d'espace pour les équipes
           alignItems: 'center',
-          minHeight: 80, // Plus compact que les autres écrans
           justifyContent: 'center'
         }}>
-          <Text style={{ 
-            color: 'white', 
-            fontSize: 18, // Légèrement plus petit pour HomeScreen
-            fontWeight: 'bold', 
-            textAlign: 'center', 
-            marginBottom: 6,
-            textShadowColor: 'rgba(0, 0, 0, 0.4)',
-            textShadowOffset: { width: 0, height: 1 },
-            textShadowRadius: 3,
-            lineHeight: 22,
-            maxWidth: '100%'
-          }} numberOfLines={2} adjustsFontSizeToFit={true}>
-            {compStyle.icon} {ticket.match.homeTeam}
-          </Text>
-          
+          {/* Conteneur horizontal pour les équipes */}
           <View style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.25)',
-            paddingHorizontal: 8,
-            paddingVertical: 3,
-            borderRadius: 8,
-            marginVertical: 4, // Plus compact
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '100%',
+            paddingHorizontal: 4
           }}>
-            <Text style={{ 
-              fontSize: 12,
-              fontWeight: 'bold', 
-              color: 'white',
-              letterSpacing: 1
-            }}>VS</Text>
+            {/* Équipe domicile avec icône */}
+            <View style={{
+              flex: 1,
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              paddingHorizontal: 6,
+              paddingVertical: 8,
+              borderRadius: 8,
+              marginRight: 4,
+              minHeight: 55, // Augmenté pour 2 lignes
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}>
+              <Text style={{ 
+                color: 'white', 
+                fontSize: 11, // Taille fixe lisible
+                fontWeight: 'bold', 
+                textAlign: 'center', 
+                textShadowColor: 'rgba(0, 0, 0, 0.4)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 2,
+                lineHeight: 14 // Espacement entre les lignes
+              }} numberOfLines={2}>
+                {compStyle.icon} {ticket.match.homeTeam}
+              </Text>
+            </View>
+            
+            {/* Séparateur VS compact */}
+            <View style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.25)',
+              paddingHorizontal: 8, // Augmenté
+              paddingVertical: 6, // Augmenté
+              borderRadius: 8,
+              marginHorizontal: 3
+            }}>
+              <Text style={{ 
+                fontSize: 12, // Augmenté
+                fontWeight: 'bold', 
+                color: 'white',
+                letterSpacing: 1
+              }}>VS</Text>
+            </View>
+            
+            {/* Équipe extérieure */}
+            <View style={{
+              flex: 1,
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              paddingHorizontal: 6,
+              paddingVertical: 8,
+              borderRadius: 8,
+              marginLeft: 4,
+              minHeight: 55, // Augmenté pour 2 lignes
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}>
+              <Text style={{ 
+                color: 'white', 
+                fontSize: 11, // Taille fixe lisible
+                fontWeight: 'bold', 
+                textAlign: 'center', 
+                textShadowColor: 'rgba(0, 0, 0, 0.4)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 2,
+                lineHeight: 14 // Espacement entre les lignes
+              }} numberOfLines={2}>
+                {ticket.match.awayTeam}
+              </Text>
+            </View>
           </View>
-          
-          <Text style={{ 
-            color: 'white', 
-            fontSize: 18,
-            fontWeight: 'bold', 
-            textAlign: 'center', 
-            marginTop: 6,
-            textShadowColor: 'rgba(0, 0, 0, 0.4)',
-            textShadowOffset: { width: 0, height: 1 },
-            textShadowRadius: 3,
-            lineHeight: 22,
-            maxWidth: '100%'
-          }} numberOfLines={2} adjustsFontSizeToFit={true}>
-            {ticket.match.awayTeam}
-          </Text>
         </View>
 
         {/* Informations du match - style compact */}

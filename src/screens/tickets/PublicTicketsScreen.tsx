@@ -64,6 +64,35 @@ const PublicTicketsScreen: React.FC = () => {
     });
   };
 
+  // Fonction pour calculer le score de pertinence
+  const calculateRelevanceScore = (ticket: Ticket, searchText: string): number => {
+    if (!searchText.trim()) return 0;
+    
+    let score = 0;
+    const search = searchText.toLowerCase();
+    
+    // Score basé sur les correspondances dans le titre/équipes (plus important)
+    if (ticket.match.homeTeam.toLowerCase().includes(search)) score += 10;
+    if (ticket.match.awayTeam.toLowerCase().includes(search)) score += 10;
+    if (ticket.title.toLowerCase().includes(search)) score += 8;
+    
+    // Score basé sur la compétition
+    if (ticket.match.competition.toLowerCase().includes(search)) score += 6;
+    
+    // Score basé sur le stade/ville
+    if (ticket.match.stadium.toLowerCase().includes(search)) score += 4;
+    
+    // Score basé sur la description
+    if (ticket.description.toLowerCase().includes(search)) score += 2;
+    
+    // Bonus pour les matchs récents
+    const daysUntilMatch = Math.ceil((new Date(ticket.match.date).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+    if (daysUntilMatch <= 7) score += 3;
+    else if (daysUntilMatch <= 30) score += 1;
+    
+    return score;
+  };
+
   // Recherche multicritère focalisée
   const filteredTickets = useMemo(() => {
     let results = [...allTickets];
@@ -150,35 +179,6 @@ const PublicTicketsScreen: React.FC = () => {
 
     return results;
   }, [allTickets, filters]);
-
-  // Fonction pour calculer le score de pertinence
-  const calculateRelevanceScore = (ticket: Ticket, searchText: string): number => {
-    if (!searchText.trim()) return 0;
-    
-    let score = 0;
-    const search = searchText.toLowerCase();
-    
-    // Score basé sur les correspondances dans le titre/équipes (plus important)
-    if (ticket.match.homeTeam.toLowerCase().includes(search)) score += 10;
-    if (ticket.match.awayTeam.toLowerCase().includes(search)) score += 10;
-    if (ticket.title.toLowerCase().includes(search)) score += 8;
-    
-    // Score basé sur la compétition
-    if (ticket.match.competition.toLowerCase().includes(search)) score += 6;
-    
-    // Score basé sur le stade/ville
-    if (ticket.match.stadium.toLowerCase().includes(search)) score += 4;
-    
-    // Score basé sur la description
-    if (ticket.description.toLowerCase().includes(search)) score += 2;
-    
-    // Bonus pour les matchs récents
-    const daysUntilMatch = Math.ceil((new Date(ticket.match.date).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
-    if (daysUntilMatch <= 7) score += 3;
-    else if (daysUntilMatch <= 30) score += 1;
-    
-    return score;
-  };
 
   // Suggestions intelligentes de compétitions et villes
   const suggestions = useMemo(() => {
@@ -432,83 +432,124 @@ const PublicTicketsScreen: React.FC = () => {
         onPress={() => navigation.navigate('TicketDetails', { ticketId: item.id! })}
         activeOpacity={0.8}
       >
-        {/* Badge de compétition coloré */}
+        {/* Badge de compétition repositionné */}
         <View style={{ 
-          position: 'absolute', 
-          top: 12, 
-          right: 12, 
+          alignSelf: 'flex-end',
           backgroundColor: compStyle.badgeColor, 
-          paddingHorizontal: 10, 
-          paddingVertical: 5, 
-          borderRadius: 15,
+          paddingHorizontal: 8, 
+          paddingVertical: 4, 
+          borderRadius: 12,
+          marginBottom: 8,
           shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.3,
-          shadowRadius: 3,
-          elevation: 5
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.2,
+          shadowRadius: 2,
+          elevation: 3
         }}>
           <Text style={{ 
             color: 'white', 
-            fontSize: 11, 
+            fontSize: 10, 
             fontWeight: 'bold',
-            letterSpacing: 0.5
+            letterSpacing: 0.3
           }}>{compStyle.badge}</Text>
         </View>
 
-        {/* Header avec équipes en vertical - taille agrandie */}
+        {/* Header avec équipes sur même ligne - largeur complète */}
         <View style={{ 
-          marginBottom: 16, // Réduit de 20 à 16
-          marginTop: 10, // Réduit de 12 à 10 
-          marginRight: 100, 
+          marginBottom: 14,
+          marginTop: 0, // Réduit car le badge est maintenant au-dessus
+          marginHorizontal: 12, // Réduit drastiquement pour plus d'espace
           alignItems: 'center',
-          minHeight: 85, // Réduit de 100 à 85 pour plus d'espace
           justifyContent: 'center'
         }}>
-          <Text style={{ 
-            color: 'white', 
-            fontSize: 18, // Optimisé pour l'espace compacté
-            fontWeight: 'bold', 
-            textAlign: 'center', 
-            marginBottom: 6, // Réduit de 8 à 6
-            textShadowColor: 'rgba(0, 0, 0, 0.4)',
-            textShadowOffset: { width: 0, height: 1 },
-            textShadowRadius: 3,
-            lineHeight: 24, // Améliore l'espacement des lignes
-            maxWidth: '100%' // Assure que le texte ne déborde pas
-          }} numberOfLines={2} adjustsFontSizeToFit={true}>{item.match.homeTeam}</Text>
-          
+          {/* Conteneur horizontal pour les équipes */}
           <View style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.25)',
-            paddingHorizontal: 12,
-            paddingVertical: 4,
-            borderRadius: 10,
-            marginVertical: 8, // Plus d'espacement vertical
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.2,
-            shadowRadius: 2,
-            elevation: 2
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '100%',
+            paddingHorizontal: 8
           }}>
-            <Text style={{ 
-              fontSize: 14, // Légèrement agrandi
-              fontWeight: 'bold', 
-              color: 'white',
-              letterSpacing: 1.5
-            }}>VS</Text>
+            {/* Équipe domicile */}
+            <View style={{
+              flex: 1,
+              backgroundColor: 'rgba(255, 255, 255, 0.15)',
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              borderRadius: 8,
+              marginRight: 6,
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.3)',
+              minHeight: 60, // Augmenté pour 2 lignes
+              justifyContent: 'center'
+            }}>
+              <Text style={{ 
+                color: 'white', 
+                fontSize: 12, // Taille fixe lisible
+                fontWeight: '700',
+                textAlign: 'center', 
+                textShadowColor: 'rgba(0, 0, 0, 0.6)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 3,
+                letterSpacing: 0.2,
+                textTransform: 'uppercase',
+                lineHeight: 15 // Espacement entre les lignes
+              }} numberOfLines={2}>{item.match.homeTeam}</Text>
+            </View>
+            
+            {/* Séparateur VS compact */}
+            <View style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.3)',
+              paddingHorizontal: 10, // Augmenté
+              paddingVertical: 8, // Augmenté
+              borderRadius: 10,
+              marginHorizontal: 4,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.3,
+              shadowRadius: 3,
+              elevation: 3,
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.4)'
+            }}>
+              <Text style={{ 
+                fontSize: 12, // Augmenté
+                fontWeight: '900', 
+                color: 'white',
+                letterSpacing: 1,
+                textShadowColor: 'rgba(0, 0, 0, 0.5)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 2
+              }}>VS</Text>
+            </View>
+            
+            {/* Équipe extérieure */}
+            <View style={{
+              flex: 1,
+              backgroundColor: 'rgba(255, 255, 255, 0.15)',
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              borderRadius: 8,
+              marginLeft: 6,
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.3)',
+              minHeight: 60, // Augmenté pour 2 lignes
+              justifyContent: 'center'
+            }}>
+              <Text style={{ 
+                color: 'white', 
+                fontSize: 12, // Taille fixe lisible
+                fontWeight: '700',
+                textAlign: 'center', 
+                textShadowColor: 'rgba(0, 0, 0, 0.6)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 3,
+                letterSpacing: 0.2,
+                textTransform: 'uppercase',
+                lineHeight: 15 // Espacement entre les lignes
+              }} numberOfLines={2}>{item.match.awayTeam}</Text>
+            </View>
           </View>
-          
-          <Text style={{ 
-            color: 'white', 
-            fontSize: 18, // Optimisé pour l'espace compacté
-            fontWeight: 'bold', 
-            textAlign: 'center', 
-            marginTop: 8,
-            textShadowColor: 'rgba(0, 0, 0, 0.4)',
-            textShadowOffset: { width: 0, height: 1 },
-            textShadowRadius: 3,
-            lineHeight: 24, // Améliore l'espacement des lignes
-            maxWidth: '100%' // Assure que le texte ne déborde pas
-          }} numberOfLines={2} adjustsFontSizeToFit={true}>{item.match.awayTeam}</Text>
         </View>
 
         {/* Informations du match - compacte pour laisser place aux équipes */}
@@ -561,34 +602,37 @@ const PublicTicketsScreen: React.FC = () => {
             }]} numberOfLines={2}>{item.description}</Text>
           </View>
         )}
-        {/* Bouton d'échange amélioré */}
+        {/* Bouton d'échange sobre et élégant */}
         {item.category === 'exchange' && (
           <TouchableOpacity 
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(255,255,255,0.15)',
+              backgroundColor: 'rgba(255, 255, 255, 0.2)', // Blanc semi-transparent sobre
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.3)',
-              borderRadius: 10,
-              paddingVertical: 10,
-              paddingHorizontal: 16,
-              marginTop: 8,
+              borderColor: 'rgba(255, 255, 255, 0.4)', // Bordure subtile
+              borderRadius: 12,
+              paddingVertical: 12,
+              paddingHorizontal: 20,
+              marginTop: 10,
+              marginHorizontal: 4,
               shadowColor: '#000',
               shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.2,
-              shadowRadius: 3,
+              shadowOpacity: 0.15,
+              shadowRadius: 4,
               elevation: 3
             }} 
             onPress={() => handleQuickExchange(item)}
             activeOpacity={0.8}
-          >
-            <Ionicons name="swap-horizontal" size={18} color="white" style={{ marginRight: 8 }} />
+          >            
+            <Ionicons name="swap-horizontal" size={18} color="white" style={{ marginRight: 10 }} />
+            
             <Text style={[styles.exchangeBtnText, { 
-              fontSize: 14, 
+              fontSize: 15,
               fontWeight: '600',
-              letterSpacing: 0.5
+              letterSpacing: 0.5,
+              color: 'white'
             }]}>Proposer un échange</Text>
           </TouchableOpacity>
         )}

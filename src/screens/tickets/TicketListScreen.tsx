@@ -10,7 +10,19 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { TicketService, Ticket } from '../../services/ticketService';
+import { TicketService, Ticket } from '../../servi              <Text style={{ 
+                color: 'white', 
+                fontSize: 12, // Taille fixe lisible
+                fontWeight: 'bold', 
+                textAlign: 'center', 
+                textShadowColor: 'rgba(0, 0, 0, 0.4)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 3,
+                letterSpacing: 0.3,
+                lineHeight: 15 // Espacement entre les lignes
+              }} numberOfLines={2}>
+                {item.match.awayTeam}
+              </Text>rvice';
 
 interface TicketListScreenProps {
   navigation: any;
@@ -186,26 +198,25 @@ const TicketListScreen: React.FC<TicketListScreenProps> = ({ navigation }) => {
         onPress={() => navigation.navigate('TicketDetails', { ticketId: item.id })}
         activeOpacity={0.8}
       >
-        {/* Badge de compétition */}
+        {/* Badge de compétition repositionné */}
         <View style={{ 
-          position: 'absolute', 
-          top: 12, 
-          right: 12, 
+          alignSelf: 'flex-end',
           backgroundColor: compStyle.badgeColor, 
-          paddingHorizontal: 10, 
-          paddingVertical: 5, 
-          borderRadius: 15,
+          paddingHorizontal: 8, 
+          paddingVertical: 4, 
+          borderRadius: 12,
+          marginBottom: 8,
           shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.3,
-          shadowRadius: 3,
-          elevation: 5
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.2,
+          shadowRadius: 2,
+          elevation: 3
         }}>
           <Text style={{ 
             color: 'white', 
-            fontSize: 11, 
+            fontSize: 10, 
             fontWeight: 'bold',
-            letterSpacing: 0.5
+            letterSpacing: 0.3
           }}>{compStyle.badge}</Text>
         </View>
 
@@ -232,28 +243,90 @@ const TicketListScreen: React.FC<TicketListScreenProps> = ({ navigation }) => {
           }}>{getStatusText(item.status)}</Text>
         </View>
 
-        {/* Titre du match - style amélioré */}
+        {/* Équipes sur même ligne - optimisé pour TicketListScreen largeur complète */}
         <View style={{ 
           marginBottom: 16, 
-          marginTop: 12, 
-          marginHorizontal: 100, // Espace pour les deux badges
+          marginTop: 0, // Réduit car le badge est au-dessus
+          marginHorizontal: 12, // Beaucoup plus d'espace pour les équipes
           alignItems: 'center',
-          minHeight: 60,
           justifyContent: 'center'
         }}>
-          <Text style={{ 
-            color: 'white', 
-            fontSize: 18,
-            fontWeight: 'bold', 
-            textAlign: 'center', 
-            textShadowColor: 'rgba(0, 0, 0, 0.4)',
-            textShadowOffset: { width: 0, height: 1 },
-            textShadowRadius: 3,
-            lineHeight: 22,
-            maxWidth: '100%'
-          }} numberOfLines={2} adjustsFontSizeToFit={true}>
-            {compStyle.icon} {item.title}
-          </Text>
+          {/* Conteneur horizontal pour les équipes */}
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '100%'
+          }}>
+            {/* Équipe domicile avec icône */}
+            <View style={{
+              flex: 1,
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              borderRadius: 8,
+              marginRight: 3,
+              minHeight: 55, // Augmenté pour 2 lignes
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}>
+              <Text style={{ 
+                color: 'white', 
+                fontSize: 12, // Taille fixe lisible
+                fontWeight: 'bold', 
+                textAlign: 'center', 
+                textShadowColor: 'rgba(0, 0, 0, 0.4)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 3,
+                letterSpacing: 0.3,
+                lineHeight: 15 // Espacement entre les lignes
+              }} numberOfLines={2}>
+                {compStyle.icon} {item.match.homeTeam}
+              </Text>
+            </View>
+            
+            {/* Séparateur VS */}
+            <View style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.2)',
+              paddingHorizontal: 6,
+              paddingVertical: 4,
+              borderRadius: 8,
+              marginHorizontal: 3
+            }}>
+              <Text style={{ 
+                fontSize: 10,
+                fontWeight: 'bold', 
+                color: 'white',
+                letterSpacing: 1
+              }}>VS</Text>
+            </View>
+            
+            {/* Équipe extérieure */}
+            <View style={{
+              flex: 1,
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              paddingHorizontal: 8,
+              paddingVertical: 10,
+              borderRadius: 8,
+              marginLeft: 3,
+              minHeight: 55, // Augmenté pour 2 lignes
+              justifyContent: 'center',
+              alignItems: 'center'
+            }}>
+              <Text style={{ 
+                color: 'white', 
+                fontSize: 14, // Augmenté pour plus de visibilité
+                fontWeight: 'bold', 
+                textAlign: 'center', 
+                textShadowColor: 'rgba(0, 0, 0, 0.4)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 3,
+                letterSpacing: 0.3
+              }} numberOfLines={1} adjustsFontSizeToFit={true}>
+                {item.match.awayTeam}
+              </Text>
+            </View>
+          </View>
         </View>
         
         {/* Informations du match */}

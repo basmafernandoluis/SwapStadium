@@ -16,85 +16,25 @@ export interface AuthResult {
   success: boolean;
   user?: User;
   error?: string;
+  isNewUser?: boolean; // Nouveau champ pour identifier les nouveaux utilisateurs
+}
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  termsAccepted: boolean;
 }
 
 export class AuthService {
-  // Google Sign-In with Web/Native detection
-  static async signInWithGoogle(): Promise<AuthResult> {
-    try {
-      // Web platform: use Firebase Auth directly with popup
-      if (Platform.OS === 'web') {
-        console.log('[AuthService] Web platform detected, using Firebase Auth popup');
-        return this.signInWithGoogleWeb();
-      }
-
-      // Native platform: use Expo AuthSession
-      return this.signInWithGoogleNative();
-    } catch (error: any) {
-      console.error('❌ AuthService - Erreur Google:', error);
-      return { success: false, error: 'Erreur de connexion Google' };
-    }
-  }
-
-  // Web-specific Google Sign-In using Firebase Auth popup
-  private static async signInWithGoogleWeb(): Promise<AuthResult> {
-    try {
-      console.log('[AuthService] Step 1: Initializing Google Auth Provider for web');
-      
-      const provider = new (firebase.auth as any).GoogleAuthProvider();
-      provider.addScope('profile');
-      provider.addScope('email');
-      
-      console.log('[AuthService] Step 2: Opening Google popup for web');
-      const result = await auth.signInWithPopup(provider);
-      const firebaseUser = result.user;
-      
-      if (!firebaseUser) {
-        return { success: false, error: 'Connexion Google échouée' };
-      }
-
-      console.log('[AuthService] Step 3: Google web sign-in successful');
-
-      const user: User = {
-        uid: firebaseUser.uid,
-        email: firebaseUser.email || '',
-        displayName: firebaseUser.displayName || undefined,
-        photoURL: firebaseUser.photoURL || undefined,
-      };
-
-      // Upsert profil minimal
-      try {
-        console.log('[AuthService] Step 4: Upserting Firestore user profile (web)');
-        await firestore.collection('users').doc(user.uid).set({
-          email: user.email,
-          displayName: user.displayName || null,
-          photoURL: user.photoURL || null,
-        }, { merge: true });
-      } catch (err) {
-        console.warn('Warning: Could not update user profile in Firestore:', err);
-      }
-      
-      console.log('[AuthService] Step 5: Web Google sign-in complete');
-      return { success: true, user };
-    } catch (error: any) {
-      console.error('❌ AuthService - Erreur Google Web:', error);
-      if (error.code === 'auth/popup-closed-by-user') {
-        return { success: false, error: 'Connexion Google annulée' };
-      }
-      return { success: false, error: 'Erreur de connexion Google (web)' };
-    }
-  }
-
-  // Native-specific Google Sign-In using Expo AuthSession
-  private static async signInWithGoogleNative(): Promise<AuthResult> {
+  // Obtenir les informations utilisateur Google sans se connecter (pour vérifier s'il existe)
+  static async getGoogleUserInfo(): Promise<{ email?: string; exists?: boolean; error?: string }> {
     try {
       // Lazy-load Expo modules to avoid crashing before a native rebuild
       const { makeRedirectUri, ResponseType, AuthRequest } = await import('expo-auth-session');
       const WebBrowser: any = await import('expo-web-browser');
       const Constants = (await import('expo-constants')).default;
       const AuthSession = await import('expo-auth-session');
-      console.log('[AuthService] Step 1: Modules loaded (native)');
-
+      
       // Configure discovery endpoints
       const discovery = {
         authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -104,8 +44,125 @@ export class AuthService {
 
       const isExpoGo = (Constants?.appOwnership === 'expo');
       const forceProxy = (process.env.EXPO_PUBLIC_AUTH_DEBUG_PROXY === '1');
-      // For Android development builds, always use native scheme (no proxy)
       const shouldUseProxy = Platform.OS === 'android' ? false : (isExpoGo || forceProxy);
+      
+      const expoOwner = (Constants as any)?.expoConfig?.owner || process.env.EXPO_PUBLIC_EXPO_OWNER;
+      const expoSlug = (Constants as any)?.expoConfig?.slug || 'SwapStadium';
+      const projectNameForProxy = expoOwner ? `@${expoOwner}/${expoSlug}` : undefined;
+      
+      const nativeClientId = Platform.OS === 'android' ? googleConfig.androidClientId : googleConfig.iosClientId;
+      const clientId = shouldUseProxy
+        ? (googleConfig.webClientId || googleConfig.expoClientId)
+        : (nativeClientId || googleConfig.webClientId);
+      
+      if (!clientId) {
+        return { error: 'Google OAuth non configuré' };
+      }
+
+      try { WebBrowser.maybeCompleteAuthSession?.(); } catch {}
+
+      let redirectUri: string;
+      if (shouldUseProxy) {
+        redirectUri = (makeRedirectUri as any)({ useProxy: true, projectNameForProxy });
+      } else {
+        const clientIdWithoutDomain = clientId?.split('.')[0];
+        redirectUri = `com.googleusercontent.apps.${clientIdWithoutDomain}:/oauth2redirect/google`;
+      }
+
+      // Obtenir l'email sans créer de session Firebase
+      let idToken: string | undefined;
+      if (shouldUseProxy) {
+        const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+        const implicitReq = new AuthRequest({
+          clientId,
+          redirectUri,
+          responseType: ResponseType.IdToken,
+          scopes: ['openid', 'profile', 'email'],
+          usePKCE: false,
+          extraParams: { prompt: 'select_account', nonce },
+        });
+        
+        const implicitRes = await (implicitReq as any).promptAsync(discovery, { useProxy: true, projectNameForProxy });
+        if (implicitRes?.type === 'success' && (implicitRes as any)?.params?.id_token) {
+          idToken = (implicitRes as any).params.id_token as string;
+        } else if (implicitRes?.type === 'dismiss' || implicitRes?.type === 'cancel') {
+          return { error: 'Connexion annulée' };
+        }
+      } else {
+        const codeRequest = new AuthRequest({
+          clientId,
+          redirectUri,
+          responseType: ResponseType.Code,
+          scopes: ['openid', 'profile', 'email'],
+          usePKCE: true,
+          extraParams: { prompt: 'select_account' },
+        });
+        
+        const codeResult = await (codeRequest as any).promptAsync(discovery, { useProxy: false });
+        if (codeResult?.type !== 'success' || !codeResult.params?.code) {
+          if (codeResult?.type === 'dismiss' || codeResult?.type === 'cancel') {
+            return { error: 'Connexion annulée' };
+          }
+          return { error: 'Échec d\'obtention du code' };
+        }
+        
+        const code = codeResult.params.code as string;
+        const tokenResponse = await (AuthSession as any).exchangeCodeAsync(
+          {
+            clientId,
+            code,
+            redirectUri,
+            extraParams: { code_verifier: (codeRequest as any).codeVerifier },
+          },
+          { tokenEndpoint: discovery.tokenEndpoint }
+        );
+        idToken = tokenResponse?.idToken || (tokenResponse?.id_token as string | undefined);
+      }
+
+      if (!idToken) {
+        return { error: 'Token manquant' };
+      }
+
+      // Décoder le token pour obtenir l'email
+      const payload = JSON.parse(atob(idToken.split('.')[1]));
+      const email = payload.email;
+      
+      if (!email) {
+        return { error: 'Email manquant dans le token' };
+      }
+
+      // Vérifier si cet utilisateur existe déjà
+      const methods = await auth.fetchSignInMethodsForEmail(email);
+      const exists = methods.includes('google.com');
+      
+      return { email, exists };
+    } catch (error: any) {
+      console.error('Error getting Google user info:', error);
+      return { error: 'Erreur lors de la vérification' };
+    }
+  }
+
+  // Google Sign-In via Expo AuthSession (uses Google OAuth directly then Firebase credential)
+    static async signInWithGoogle(): Promise<AuthResult> {
+    try {
+      // Lazy-load Expo modules to avoid crashing before a native rebuild
+      const { makeRedirectUri, ResponseType, AuthRequest } = await import('expo-auth-session');
+      const WebBrowser: any = await import('expo-web-browser');
+  const Constants = (await import('expo-constants')).default;
+      const AuthSession = await import('expo-auth-session');
+      console.log('[AuthService] Step 1: Modules loaded');
+
+      // Configure discovery endpoints
+      const discovery = {
+        authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+        tokenEndpoint: 'https://www.googleapis.com/oauth2/v4/token',
+        revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+      };
+
+  const isExpoGo = (Constants?.appOwnership === 'expo');
+  const forceProxy = (process.env.EXPO_PUBLIC_AUTH_DEBUG_PROXY === '1');
+  // For Android development builds, always use native scheme (no proxy)
+  const shouldUseProxy = Platform.OS === 'android' ? false : (isExpoGo || forceProxy);
 
       // Try to derive a stable project identifier for Expo proxy URIs
       const expoOwner = (Constants as any)?.expoConfig?.owner || process.env.EXPO_PUBLIC_EXPO_OWNER;
@@ -236,20 +293,31 @@ export class AuthService {
         photoURL: firebaseUser.photoURL || undefined,
       };
 
-      // Upsert profil minimal
+      // Vérifier si l'utilisateur existe déjà et déterminer s'il est nouveau
+      let isNewUser = false;
       try {
-        console.log('[AuthService] Step 9: Upserting Firestore user profile');
+        console.log('[AuthService] Step 9: Checking if user exists in Firestore');
+        const userDoc = await firestore.collection('users').doc(firebaseUser.uid).get();
+        isNewUser = !userDoc.exists;
+        
+        console.log('[AuthService] User exists:', userDoc.exists, 'isNewUser:', isNewUser);
+        
+        // Upsert profil minimal
         await firestore.collection('users').doc(user.uid).set({
           email: user.email,
           displayName: user.displayName || null,
           photoURL: user.photoURL || null,
+          ...(isNewUser && { termsAccepted: false, createdAt: new Date() }) // Marquer les nouveaux utilisateurs
         }, { merge: true });
-      } catch {}
-      console.log('[AuthService] Step 10: Success (native)');
-      return { success: true, user };
+      } catch (error) {
+        console.error('[AuthService] Error checking/creating user profile:', error);
+      }
+      
+      console.log('[AuthService] Step 10: Success');
+      return { success: true, user, isNewUser };
     } catch (error: any) {
-      console.error('❌ AuthService - Erreur Google Native:', error);
-      return { success: false, error: 'Erreur de connexion Google (native)' };
+      console.error('❌ AuthService - Erreur Google:', error);
+      return { success: false, error: 'Erreur de connexion Google' };
     }
   }
   static async signIn(email: string, password: string): Promise<AuthResult> {
@@ -389,10 +457,53 @@ export class AuthService {
     try { await firestore.collection('users').doc(userId).set(allowed, { merge: true }); } catch {}
   }
   
-  static onAuthStateChanged(callback: (firebaseUser: any) => void): () => void {
+  static onAuthStateChanged(callback: (user: User | null) => void): () => void {
     return auth.onAuthStateChanged((firebaseUser) => {
-      callback(firebaseUser);
+      if (firebaseUser) {
+        const user: User = {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          displayName: firebaseUser.displayName || undefined,
+          photoURL: firebaseUser.photoURL || undefined,
+        };
+        callback(user);
+      } else {
+        callback(null);
+      }
     });
+  }
+  
+  // Récupérer le profil utilisateur avec informations CGU
+  static async getUserProfile(uid: string): Promise<UserProfile | null> {
+    try {
+      const userDoc = await firestore.collection('users').doc(uid).get();
+      if (userDoc.exists) {
+        const data = userDoc.data();
+        return {
+          uid,
+          email: data?.email || '',
+          termsAccepted: data?.termsAccepted || false
+        };
+      }
+      return null;
+    } catch (error) {
+      console.error('[AuthService] Error getting user profile:', error);
+      return null;
+    }
+  }
+
+  // Marquer les CGU comme acceptées pour un utilisateur
+  static async acceptTermsForUser(uid: string): Promise<void> {
+    try {
+      await firestore.collection('users').doc(uid).update({
+        termsAccepted: true,
+        termsAcceptedAt: new Date()
+      });
+      console.log('[AuthService] Terms accepted for user:', uid);
+    } catch (error) {
+      console.error('[AuthService] Error accepting terms:', error);
+      throw error;
+    }
   }
   
   // Méthode pour vider complètement la session Firebase (utile pour le mode invité)
